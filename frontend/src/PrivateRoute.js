@@ -1,29 +1,68 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import api from './api';
 
-import Cookies from 'js-cookie';
+const normalizeRole = (role) =>
+  String(role || '').trim().toLowerCase();
+
+const getDashboardPath = (role) => {
+  const normalizedRole = normalizeRole(role);
+  if (normalizedRole === 'admin') return '/admin-dashboard';
+  if (normalizedRole === 'instructor') return '/instructor-dashboard';
+  if (normalizedRole === 'student') return '/student-dashboard';
+  return null;
+};
 
 const PrivateRoute = ({ element: Element, requiredRole, ...rest }) => {
+  const [loading, setLoading] = useState(true);
+  const [role, setRole] = useState(null);
+  const normalizedRequiredRole = normalizeRole(requiredRole);
 
-  const token = Cookies.get('jwt_token'); // استرجاع التوكن من الكوكيز
-  const role = String(Cookies.get('role') || '').trim().toLowerCase();
-  const normalizedRequiredRole = String(requiredRole || '').trim().toLowerCase();
+  useEffect(() => {
+    let active = true;
 
-  if (!token) {
+    api.get('/api/auth/me')
+      .then((response) => {
+        if (!active) return;
+        setRole(normalizeRole(response.data?.role));
+      })
+      .catch((error) => {
+        if (!active) return;
+        setRole(null);
+        console.log('[PrivateRoute] session rejected', {
+          status: error.response?.status,
+          requiredRole: normalizedRequiredRole,
+          pathname: window.location.pathname
+        });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [normalizedRequiredRole]);
+
+  console.log('[PrivateRoute]', {
+    loading,
+    role,
+    requiredRole: normalizedRequiredRole,
+    pathname: window.location.pathname
+  });
+
+  if (loading) {
+    return <div>Loading...</div>;
+  }
+
+  if (!role) {
     return <Navigate to="/" replace />;
   }
 
   if (normalizedRequiredRole && normalizedRequiredRole !== role) {
-    if (role === "admin") {
-      return <Navigate to="/admin-dashboard" replace />;
-    } else if (role === "student") {
-      return <Navigate to="/student-dashboard" replace />;
-    } else if (role === "instructor") {
-      return <Navigate to="/instructor-dashboard" replace />;
-    }
-    return <Navigate to="/" replace />;
+    const roleDashboard = getDashboardPath(role);
+    return <Navigate to={roleDashboard || "/"} replace />;
   }
-  // إذا كان التوكن موجودًا والدور صحيح، يعرض المكون المحدد
   return <Element {...rest} />;
 };
 

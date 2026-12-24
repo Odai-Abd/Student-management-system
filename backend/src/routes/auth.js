@@ -2,8 +2,17 @@ const express = require("express");
 const bcryptjs = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { pool } = require("../config/db");
+const { authenticate } = require("../middleware/middleware");
 
 const router = express.Router();
+
+router.get("/me", authenticate, (req, res) => {
+  return res.status(200).json({
+    id: req.user.id,
+    email: req.user.email,
+    role: String(req.user.role || "").trim().toLowerCase()
+  });
+});
 
 router.post("/login", async (req, res) => {
   const { email, password } = req.body;
@@ -69,7 +78,6 @@ router.post("/login", async (req, res) => {
 
     return res.json({
       message: "Login successful",
-      token,
       role: user.role,
       student_id: studentId,
       user: {

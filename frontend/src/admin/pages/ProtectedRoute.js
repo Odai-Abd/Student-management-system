@@ -1,10 +1,24 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
-import Cookies from 'js-cookie';
+import api from '../../api';
 
 const ProtectedRoute = () => {
-  const token = Cookies.get('jwt_token');
-  return token ? <Outlet /> : <Navigate to="/" replace />;
+  const [loading, setLoading] = useState(true);
+  const [role, setRole] = useState(null);
+
+  useEffect(() => {
+    api.get('/api/auth/me')
+      .then((response) => {
+        setRole(String(response.data?.role || '').trim().toLowerCase());
+      })
+      .catch(() => setRole(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) return <div>Loading...</div>;
+  return role === 'admin'
+    ? <Outlet />
+    : <Navigate to="/" replace />;
 };
 
 export default ProtectedRoute;

@@ -15,6 +15,12 @@ function AdminDashboard() {
   const [activeComponent, setActiveComponent] = useState('profile');
   const navigate = useNavigate();
 
+  console.log('[AdminDashboard]', {
+    sessionType: 'HttpOnly cookie',
+    requiredRole: 'admin',
+    pathname: window.location.pathname
+  });
+
   // وظيفة تسجيل الخروج
   const handleLogout = async () => {
     try {

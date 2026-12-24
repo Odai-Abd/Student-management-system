@@ -10,14 +10,14 @@ const authenticate = (req, res, next) => {
   const token = cookieToken || headerToken;
 
   if (!token) {
-    return res.status(403).json({ message: "No token provided" });
+    return res.status(401).json({ message: "No token provided" });
   }
 
   try {
     req.user = jwt.verify(token, process.env.JWT_SECRET);
     return next();
   } catch (error) {
-    return res.status(403).json({ message: "Invalid token" });
+    return res.status(401).json({ message: "Invalid token" });
   }
 };
 

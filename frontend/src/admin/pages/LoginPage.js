@@ -9,9 +9,10 @@ import Cookies from 'js-cookie';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
 const getDashboardPath = (role) => {
-  if (role === 'admin') return '/admin-dashboard';
-  if (role === 'instructor') return '/instructor-dashboard';
-  if (role === 'student') return '/student-dashboard';
+  const normalizedRole = String(role || '').trim().toLowerCase();
+  if (normalizedRole === 'admin') return '/admin-dashboard';
+  if (normalizedRole === 'instructor') return '/instructor-dashboard';
+  if (normalizedRole === 'student') return '/student-dashboard';
   return null;
 };
 
@@ -22,15 +23,15 @@ function LoginPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const token = Cookies.get('jwt_token');
-    const role = String(Cookies.get('role') || '').trim().toLowerCase();
-
-    if (!token) return;
-
-    const dashboardPath = getDashboardPath(role);
-    if (dashboardPath) {
-      navigate(dashboardPath, { replace: true });
-    }
+    api.get('/api/auth/me')
+      .then((response) => {
+        const role = String(response.data?.role || '').trim().toLowerCase();
+        const dashboardPath = getDashboardPath(role);
+        if (dashboardPath) {
+          navigate(dashboardPath, { replace: true });
+        }
+      })
+      .catch(() => {});
   }, [navigate]);
 
   const handleSubmit = (e) => {
@@ -40,42 +41,32 @@ function LoginPage() {
 
     api.post('/api/auth/login', loginData)
       .then((response) => {
-        const { token, student_id } = response.data;
         const role = String(
           response.data.role || response.data.user?.role || ''
         ).trim().toLowerCase();
 
-        if (!token) {
-          setError('تعذر استلام جلسة تسجيل الدخول');
+        const dashboardPath = getDashboardPath(role);
+        if (!dashboardPath) {
+          setError('الدور الوارد من الخادم غير مدعوم');
           return;
         }
 
-        Cookies.set('jwt_token', token, { expires: 7, path: '/' });
-        if (student_id) {
-          Cookies.set('student_id', student_id, { expires: 7, path: '/' });
+        const studentId = response.data.student_id;
+        if (studentId) {
+          Cookies.set('student_id', studentId, { expires: 7, path: '/' });
         } else {
           Cookies.remove('student_id');
         }
-        Cookies.set('role', role, { expires: 7, path: '/' });
 
-        const dashboardPath = getDashboardPath(role);
-        if (dashboardPath) {
-          navigate(dashboardPath, { replace: true });
-
-          window.setTimeout(() => {
-            if (window.location.pathname === '/' || window.location.pathname === '/login') {
-              window.location.replace(dashboardPath);
-            }
-          }, 100);
-        } else {
-          Cookies.remove('jwt_token');
-          Cookies.remove('role');
-          setError('الدور الوارد من الخادم غير مدعوم');
-        }
+        navigate(dashboardPath, { replace: true });
       })
       .catch((error) => {
-        setError('البريد الإلكتروني أو كلمة المرور غير صحيحة');
-        console.log(error);
+        if (error.response?.status === 400 || error.response?.status === 403) {
+          setError(error.response?.data?.message || 'البريد الإلكتروني أو كلمة المرور غير صحيحة');
+        } else {
+          setError('تعذر الاتصال بالخادم');
+        }
+        console.error('Login failed:', error);
       });
   };
 
