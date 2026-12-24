@@ -9,8 +9,7 @@ import {
   Spinner,
   Modal,
 } from "react-bootstrap";
-import axios from "axios";
-import Cookies from "js-cookie";
+import api from "../../api";
 
 function ManageStudents() {
   const [students, setStudents] = useState([]);
@@ -19,7 +18,6 @@ function ManageStudents() {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
 
   const [newStudent, setNewStudent] = useState({
     full_name: "",
@@ -43,12 +41,8 @@ function ManageStudents() {
   }, []);
 
   const fetchStudents = () => {
-    axios
-      .get("http://localhost:5000/api/admin/students", {
-        headers: {
-          Authorization: `Bearer ${Cookies.get("jwt_token")}`,
-        },
-      })
+    api
+      .get("/api/admin/students")
       .then((response) => {
         setStudents(response.data);
         setLoading(false);
@@ -67,26 +61,20 @@ function ManageStudents() {
   };
 
   const handleDelete = () => {
-    axios
-      .delete(`http://localhost:5000/api/admin/student/${selectedStudent.id}`, {
-        headers: {
-          Authorization: `Bearer ${Cookies.get("jwt_token")}`,
-        },
-      })
+    api
+      .delete(`/api/admin/student/${selectedStudent.id}`)
       .then(() => {
-        setShowConfirmation(true);
         setTimeout(() => {
           setShowModal(false);
           fetchStudents();
-          setShowConfirmation(false);
         }, 2000);
       })
       .catch((error) => console.error("Error deleting student", error));
   };
 
   const handleSaveChanges = () => {
-    axios
-      .put(`http://localhost:5000/api/admin/student/${selectedStudent.id}`, {
+    api
+      .put(`/api/admin/student/${selectedStudent.id}`, {
         full_name: selectedStudent.full_name,
         email: selectedStudent.email,
         phone: selectedStudent.phone,
@@ -107,8 +95,8 @@ function ManageStudents() {
   };
 
   const handleAddStudent = () => {
-    axios
-      .post("http://localhost:5000/api/admin/add-student", {
+    api
+      .post("/api/admin/add-student", {
         full_name: newStudent.full_name,
         email: newStudent.email,
         phone: newStudent.phone,

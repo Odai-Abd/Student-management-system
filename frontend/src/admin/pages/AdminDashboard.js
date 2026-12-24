@@ -8,6 +8,8 @@ import ManageGrades from './ManageGrades';
 import AddStudentCourses from './Add-student-courses';
 import AddAdmin from './AddAdmin';
 import Cookies from 'js-cookie';
+import api from '../../api';
+import AcademicManagement from './AcademicManagement';
 
 function AdminDashboard() {
   const [activeComponent, setActiveComponent] = useState('profile');
@@ -16,10 +18,7 @@ function AdminDashboard() {
   // وظيفة تسجيل الخروج
   const handleLogout = async () => {
     try {
-      await fetch('http://localhost:3000/logout', {
-        method: 'POST',
-        credentials: 'include', // هذا مهم جدًا لإرسال الكوكي
-      });
+      await api.post('/api/auth/logout');
   
       // بعد نجاح الطلب، تقدر تحذف الكوكي المحلي (لو موجود) وتعيد التوجيه
       Cookies.remove('student_id');
@@ -47,6 +46,8 @@ function AdminDashboard() {
         return <AddStudentCourses />;
       case 'add-admin':
         return <AddAdmin />;
+      case 'academic':
+        return <AcademicManagement />;
       default:
         return <AdminProfile />;
     }
@@ -93,6 +94,13 @@ function AdminDashboard() {
             className={`text-white sidebar-link ${activeComponent === 'add-admin' ? 'active' : ''}`}dir="rtl"
           >
             إضافة أدمن
+          </Nav.Link>
+          <Nav.Link
+            onClick={() => setActiveComponent('academic')}
+            className={`text-white sidebar-link ${activeComponent === 'academic' ? 'active' : ''}`}
+            dir="rtl"
+          >
+            الأقسام والتخصصات والفصول والشعب
           </Nav.Link>
           <hr className="bg-white" />
           <Button variant="danger" onClick={handleLogout} className="mt-3 w-100">تسجيل الخروج</Button>

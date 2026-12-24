@@ -5,6 +5,8 @@ import StudentProfile from './StudentProfile';  // صفحة عرض وتعديل 
 import ViewCourses from './ViewCourses';  // صفحة عرض المواد الدراسية
 import ViewGrades from './ViewGrades';  // صفحة عرض العلامات
 import Cookies from 'js-cookie';
+import api from '../../api';
+import StudentAcademic from './StudentAcademic';
 
 function StudentDashboard() {
   const [activeComponent, setActiveComponent] = useState('profile');
@@ -13,10 +15,7 @@ function StudentDashboard() {
   // وظيفة تسجيل الخروج
   const handleLogout = async () => {
     try {
-      await fetch('http://localhost:3000/logout', {
-        method: 'POST',
-        credentials: 'include', // هذا مهم جدًا لإرسال الكوكي
-      });
+      await api.post('/api/auth/logout');
   
       // بعد نجاح الطلب، تقدر تحذف الكوكي المحلي (لو موجود) وتعيد التوجيه
       Cookies.remove('student_id');
@@ -37,6 +36,8 @@ function StudentDashboard() {
         return <ViewCourses />;
       case 'grades':
         return <ViewGrades />;
+      case 'academic':
+        return <StudentAcademic />;
       default:
         return <StudentProfile />;
     }
@@ -65,6 +66,13 @@ function StudentDashboard() {
             className={`text-white sidebar-link ${activeComponent === 'grades' ? 'active' : ''}`}dir="rtl"
           >
             عرض العلامات
+          </Nav.Link>
+          <Nav.Link
+            onClick={() => setActiveComponent('academic')}
+            className={`text-white sidebar-link ${activeComponent === 'academic' ? 'active' : ''}`}
+            dir="rtl"
+          >
+            GPA والشعب والتسجيل
           </Nav.Link>
           <hr className="bg-white" />
           <Button variant="danger" onClick={handleLogout} className="mt-3 w-100">تسجيل الخروج</Button>

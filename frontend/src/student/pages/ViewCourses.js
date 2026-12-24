@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Container, Row, Col, Spinner } from 'react-bootstrap';
-import axios from 'axios';
+import api from '../../api';
 import Cookies from 'js-cookie'; // ✅ استيراد js-cookie
 
 function ViewStudentCourses() {
@@ -13,18 +13,14 @@ function ViewStudentCourses() {
 
   const fetchStudentCourses = () => {
     const studentId = Cookies.get('student_id'); // ✅ جلب student_id من الكوكيز
-    const token = Cookies.get('jwt_token'); // ✅ جلب التوكن من الكوكيز
-
-    if (!studentId || !token) {
-      console.error('Student ID or token not found in cookies');
+    if (!studentId) {
+      console.error('Student ID not found in cookies');
       setLoading(false);
       return;
     }
 
-    axios
-      .get(`http://localhost:5000/api/student/courses-student/${studentId}`, {
-        headers: { Authorization: `Bearer ${token}` }, // ✅ استخدام التوكن من الكوكيز
-      })
+    api
+      .get(`/api/student/courses-student/${studentId}`)
       .then((response) => {
         setCourses(response.data);
         setLoading(false);

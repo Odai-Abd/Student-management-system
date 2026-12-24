@@ -9,7 +9,7 @@ import {
   Spinner,
   Table,
 } from "react-bootstrap";
-import axios from "axios";
+import api from "../../api";
 
 function AddStudentCourses() {
   const [courses, setCourses] = useState([]);
@@ -27,8 +27,8 @@ function AddStudentCourses() {
   }, []);
 
   const fetchCourses = () => {
-    axios
-      .get("http://localhost:5000/api/admin/courses") // استبدل بالمسار الصحيح لجلب المواد
+    api
+      .get("/api/admin/courses") // استبدل بالمسار الصحيح لجلب المواد
       .then((response) => {
         setCourses(response.data);
       })
@@ -38,8 +38,8 @@ function AddStudentCourses() {
   };
 
   const fetchStudents = () => {
-    axios
-      .get("http://localhost:5000/api/admin/students") // استبدل بالمسار الصحيح لجلب الطلاب
+    api
+      .get("/api/admin/students") // استبدل بالمسار الصحيح لجلب الطلاب
       .then((response) => {
         setStudents(response.data);
       })
@@ -50,8 +50,8 @@ function AddStudentCourses() {
 
   const fetchStudentCourses = () => {
     setLoading(true);
-    axios
-      .get("http://localhost:5000/api/admin/student-course") // استبدل بالمسار الصحيح لجلب تسجيلات الطلاب
+    api
+      .get("/api/admin/student-course") // استبدل بالمسار الصحيح لجلب تسجيلات الطلاب
       .then((response) => {
         setStudentCourses(response.data);
         setLoading(false);
@@ -59,19 +59,6 @@ function AddStudentCourses() {
       .catch((error) => {
         console.error("Error fetching student courses:", error);
         setLoading(false);
-      });
-  };
-
-  const handleDelete = (studentId) => {
-    axios
-      .delete(`http://localhost:5000/api/admin/student-course/${studentId}`)
-      .then((response) => {
-        alert("تم حذف التسجيل بنجاح!");
-        fetchStudentCourses();
-      })
-      .catch((error) => {
-        console.error("Error deleting student course:", error);
-        alert("حدث خطأ أثناء الحذف.");
       });
   };
 
@@ -88,7 +75,7 @@ function AddStudentCourses() {
 
     if (selectedId) {
       // تعديل التسجيل
-      axios
+      api
         .put(`/api/student-courses/${selectedId}`, data)
         .then((response) => {
           alert("تم تعديل التسجيل بنجاح!");
@@ -100,8 +87,8 @@ function AddStudentCourses() {
         });
     } else {
       // إضافة تسجيل جديد
-      axios
-        .post("http://localhost:5000/api/admin/student-course", data)
+      api
+        .post("/api/admin/student-course", data)
         .then((response) => {
           alert("تم إضافة الطالب إلى المادة بنجاح!");
           fetchStudentCourses();
@@ -117,12 +104,6 @@ function AddStudentCourses() {
     setSelectedStudentId("");
     setSelectedCourseId("");
     setSelectedId(null);
-  };
-
-  const handleEdit = (item) => {
-    setSelectedId(item.id);
-    setSelectedStudentId(item.student_id);
-    setSelectedCourseId(item.course_id);
   };
 
   return (

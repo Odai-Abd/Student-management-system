@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
 import { Card, ListGroup, Container, Row, Col } from "react-bootstrap";
-import axios from "axios";
+import api from "../../api";
 import Cookies from "js-cookie"; // ✅ استيراد js-cookie
 
 // دالة لاستخراج الـ ID من التوكن
@@ -28,12 +27,8 @@ function StudentProfile() {
       return;
     }
 
-    axios
-      .get(`http://localhost:5000/api/student/profile/${userId}`, {
-        headers: {
-          Authorization: `Bearer ${Cookies.get("jwt_token")}`, // ✅ استخدام التوكن من الكوكيز
-        },
-      })
+    api
+      .get(`/api/student/profile/${userId}`)
       .then((response) => {
         setStudentInfo(response.data[0]);
         console.log("Data from API:", response.data);

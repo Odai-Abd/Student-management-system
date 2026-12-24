@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Button, Form, Card, Container, Row, Col } from 'react-bootstrap';
-import axios from 'axios';
+import api from '../../api';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
 function AddAdmin() {
@@ -23,8 +23,8 @@ function AddAdmin() {
       address,
     };
 
-    axios
-      .post('http://localhost:5000/api/admin/add-admin', adminData)
+    api
+      .post('/api/admin/add-admin', adminData)
       .then((response) => {
         setSuccessMessage('تم إضافة الإداري بنجاح');
         setError('');
@@ -105,7 +105,7 @@ function AddAdmin() {
                   />
                 </Form.Group>
 
-                <Button variant="primary" type="submit" block>
+                <Button variant="primary" type="submit" className="w-100">
                   إضافة الإداري
                 </Button>
               </Form>

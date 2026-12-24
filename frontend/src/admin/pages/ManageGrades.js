@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Container, Row, Col, Form, Spinner, Table } from 'react-bootstrap';
-import axios from 'axios';
-import Cookies from 'js-cookie';
+import api from '../../api';
 
 function ManageGrades() {
   const [courses, setCourses] = useState([]);
@@ -21,26 +20,20 @@ function ManageGrades() {
   }, []);
 
   const fetchCourses = () => {
-    axios.get('http://localhost:5000/api/admin/courses', {
-      headers: { Authorization: `Bearer ${Cookies.get('jwt_token')}` },
-    })
+    api.get('/api/admin/courses')
     .then((response) => setCourses(response.data))
     .catch((error) => console.error('Error fetching courses', error));
   };
 
   const fetchStudents = () => {
-    axios.get('http://localhost:5000/api/admin/students', {
-      headers: { Authorization: `Bearer ${Cookies.get('jwt_token')}` },
-    })
+    api.get('/api/admin/students')
     .then((response) => setStudents(response.data))
     .catch((error) => console.error('Error fetching students', error));
   };
 
   const fetchGrades = () => {
     setLoading(true);
-    axios.get('http://localhost:5000/api/admin/grades', {
-      headers: { Authorization: `Bearer ${Cookies.get('jwt_token')}` },
-    })
+    api.get('/api/admin/grades')
     .then((response) => {
       setGrades(response.data);
       setLoading(false);
@@ -68,9 +61,7 @@ function ManageGrades() {
 
     if (selectedGradeId) {
       // التعديل على الدرجة الحالية
-      axios.put(`http://localhost:5000/api/admin/grade/${selectedGradeId}`, gradeData, {
-        headers: { Authorization: `Bearer ${Cookies.get('jwt_token')}` },
-      })
+      api.put(`/api/admin/grade/${selectedGradeId}`, gradeData)
       .then(() => {
         fetchGrades(); // تحديث الجدول بعد التعديل
         resetForm();
@@ -78,9 +69,7 @@ function ManageGrades() {
       .catch((error) => console.error('Error updating grade', error));
     } else {
       // إضافة درجة جديدة
-      axios.post('http://localhost:5000/api/admin/grade', gradeData, {
-        headers: { Authorization: `Bearer ${Cookies.get('jwt_token')}` },
-      })
+      api.post('/api/admin/grade', gradeData)
       .then(() => {
         fetchGrades(); // تحديث الجدول بعد الإضافة
         resetForm();

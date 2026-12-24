@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Card, ListGroup, Button, Container, Row, Col, Form } from "react-bootstrap";
 import { FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaSave, FaEdit, FaArrowLeft } from "react-icons/fa";
-import axios from "axios";
-import Cookies from 'js-cookie';
+import api from "../../api";
 
 function AdminProfile() {
   const [userInfo, setUserInfo] = useState(null);
@@ -11,12 +10,8 @@ function AdminProfile() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState(""); 
   useEffect(() => {
-    axios
-    .get("http://localhost:5000/api/admin/profile", {
-      headers: {
-        Authorization: `Bearer ${Cookies.get('jwt_token')}`,
-      },
-      })
+    api
+    .get("/api/admin/profile")
       .then((response) => {
         setUserInfo(response.data);
         setUpdatedInfo(response.data);
@@ -35,12 +30,8 @@ function AdminProfile() {
   };
 
   const handleSave = () => {
-    axios
-      .put("http://localhost:5000/api/admin/profile", updatedInfo, {
-        headers: {
-          Authorization: `Bearer ${Cookies.get("jwt_token")}`,
-        },
-      })
+    api
+      .put("/api/admin/profile", updatedInfo)
       .then((response) => {
         setUserInfo(updatedInfo);
         setIsEditing(false);

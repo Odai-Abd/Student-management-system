@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Container, Row, Col, Form, Spinner } from 'react-bootstrap';
-import axios from 'axios';
-import Cookies from 'js-cookie';
+import api from '../../api';
 
 function ManageCourses() {
   const [courses, setCourses] = useState([]);
@@ -17,10 +16,8 @@ function ManageCourses() {
   }, []);
 
   const fetchCourses = () => {
-    axios
-    .get('http://localhost:5000/api/admin/courses', {
-      headers: { Authorization: `Bearer ${Cookies.get('jwt_token')}` },
-    })
+    api
+    .get('/api/admin/courses')
       .then((response) => {
         setCourses(response.data);
         setLoading(false);
@@ -37,10 +34,8 @@ function ManageCourses() {
   };
 
   const handleSaveEdit = () => {
-    axios
-  .put(`http://localhost:5000/api/admin/course/${editedCourse.id}`, editedCourse, {
-    headers: { Authorization: `Bearer ${Cookies.get('jwt_token')}` },
-  })
+    api
+  .put(`/api/admin/course/${editedCourse.id}`, editedCourse)
       .then(() => {
         fetchCourses();
         setEditingCourseId(null);
@@ -49,26 +44,20 @@ function ManageCourses() {
   };
 
   const handleDeleteCourse = (id) => {
-    axios
-    .delete(`http://localhost:5000/api/admin/course/${id}`, {
-      headers: { Authorization: `Bearer ${Cookies.get('jwt_token')}` },
-    })
+    api
+    .delete(`/api/admin/course/${id}`)
       .then(() => fetchCourses())
       .catch((error) => console.error('Error deleting course', error));
   };
 
   const handleAddCourse = () => {
-    axios
+    api
       .post(
-        'http://localhost:5000/api/admin/course',
+        '/api/admin/course',
         {
           name: newCourse.name,
           department: newCourse.department,
           credits: Number(newCourse.credits),
-        },
-        {
-          headers: { Authorization: `Bearer ${Cookies.get('jwt_token')}` },
-
         }
       )
       .then(() => {

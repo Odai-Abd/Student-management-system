@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Card, Container, Row, Col, Table, Spinner } from "react-bootstrap";
-import axios from "axios";
+import api from "../../api";
 import Cookies from "js-cookie"; // ✅ استيراد js-cookie
 
 function ViewGrades() {
@@ -11,36 +11,24 @@ function ViewGrades() {
 
   useEffect(() => {
     if (student_id) {
-      fetchGrades();
+      const fetchStudentGrades = () => {
+        setLoading(true);
+        api
+          .get(`/api/student/grades/${student_id}`)
+          .then((response) => {
+            setGrades(response.data);
+            setLoading(false);
+          })
+          .catch((error) => {
+            console.error("Error fetching grades", error);
+            setLoading(false);
+          });
+      };
+      fetchStudentGrades();
     } else {
       console.error("Student ID is not available");
     }
   }, [student_id]);
-
-  const fetchGrades = () => {
-    setLoading(true);
-    const token = Cookies.get("jwt_token"); // ✅ جلب التوكن من الكوكيز
-    if (!token) {
-      console.error("JWT token is missing in cookies");
-      setLoading(false);
-      return;
-    }
-
-    axios
-      .get(`http://localhost:5000/api/student/grades/${student_id}`, {
-        headers: {
-          Authorization: `Bearer ${token}`, // ✅ استخدام التوكن من الكوكيز
-        },
-      })
-      .then((response) => {
-        setGrades(response.data);
-        setLoading(false);
-      })
-      .catch((error) => {
-        console.error("Error fetching grades", error);
-        setLoading(false);
-      });
-  };
 
   return (
     <Container className="mt-4">

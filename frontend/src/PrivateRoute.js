@@ -6,19 +6,22 @@ import Cookies from 'js-cookie';
 const PrivateRoute = ({ element: Element, requiredRole, ...rest }) => {
 
   const token = Cookies.get('jwt_token'); // استرجاع التوكن من الكوكيز
-  const role = Cookies.get('role');
+  const role = String(Cookies.get('role') || '').trim().toLowerCase();
+  const normalizedRequiredRole = String(requiredRole || '').trim().toLowerCase();
+
   if (!token) {
-    // إذا لم يوجد التوكن، أعد توجيه المستخدم إلى صفحة تسجيل الدخول
-    return <Navigate to="/" />;
+    return <Navigate to="/" replace />;
   }
 
-  if (requiredRole && requiredRole !== role) {
-    // إذا كان الدور غير متوافق مع المطلوب، أعد توجيه المستخدم إلى الصفحة التي كان فيها
+  if (normalizedRequiredRole && normalizedRequiredRole !== role) {
     if (role === "admin") {
-      return <Navigate to="/admin-dashboard" />; // إذا كان الأدمن، أعده إلى صفحة الأدمن
+      return <Navigate to="/admin-dashboard" replace />;
     } else if (role === "student") {
-      return <Navigate to="/student-dashboard" />; // إذا كان الطالب، أعده إلى صفحة الطالب
+      return <Navigate to="/student-dashboard" replace />;
+    } else if (role === "instructor") {
+      return <Navigate to="/instructor-dashboard" replace />;
     }
+    return <Navigate to="/" replace />;
   }
   // إذا كان التوكن موجودًا والدور صحيح، يعرض المكون المحدد
   return <Element {...rest} />;

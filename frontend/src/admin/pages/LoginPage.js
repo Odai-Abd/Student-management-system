@@ -1,12 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, Form, Card, Container, Row, Col } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from '../../api';
 import Cookies from 'js-cookie';
 
 
 // استيراد ملف CSS الخاص بـ Bootstrap
 import 'bootstrap/dist/css/bootstrap.min.css';
+
+const getDashboardPath = (role) => {
+  if (role === 'admin') return '/admin-dashboard';
+  if (role === 'instructor') return '/instructor-dashboard';
+  if (role === 'student') return '/student-dashboard';
+  return null;
+};
 
 function LoginPage() {
   const [email, setEmail] = useState('');
@@ -14,26 +21,56 @@ function LoginPage() {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
+  useEffect(() => {
+    const token = Cookies.get('jwt_token');
+    const role = String(Cookies.get('role') || '').trim().toLowerCase();
+
+    if (!token) return;
+
+    const dashboardPath = getDashboardPath(role);
+    if (dashboardPath) {
+      navigate(dashboardPath, { replace: true });
+    }
+  }, [navigate]);
+
   const handleSubmit = (e) => {
     e.preventDefault();
 
     const loginData = { email, password };
 
-    axios.post('http://localhost:5000/api/auth/login', loginData)
+    api.post('/api/auth/login', loginData)
       .then((response) => {
-        const { token, student_id, role } = response.data; 
+        const { token, student_id } = response.data;
+        const role = String(
+          response.data.role || response.data.user?.role || ''
+        ).trim().toLowerCase();
 
-        Cookies.set('jwt_token', token, { expires: 7, path: '/' }); // expires: 7 يعني الكوكي سيظل لمدة 7 أيام
-        Cookies.set('student_id', student_id, { expires: 7, path: '/' });
+        if (!token) {
+          setError('تعذر استلام جلسة تسجيل الدخول');
+          return;
+        }
+
+        Cookies.set('jwt_token', token, { expires: 7, path: '/' });
+        if (student_id) {
+          Cookies.set('student_id', student_id, { expires: 7, path: '/' });
+        } else {
+          Cookies.remove('student_id');
+        }
         Cookies.set('role', role, { expires: 7, path: '/' });
-        console.log("Token:", token); // طباعة الـ token للتحقق
-        console.log("Role:", role);   // طباعة الـ role للتحقق
 
-        // التوجيه إلى لوحة التحكم بعد تسجيل الدخول بنجاح
-        if (role === "admin") {
-            navigate(`/admin-dashboard`);
-        } else if (role === "student") {
-            navigate(`/student-dashboard`);
+        const dashboardPath = getDashboardPath(role);
+        if (dashboardPath) {
+          navigate(dashboardPath, { replace: true });
+
+          window.setTimeout(() => {
+            if (window.location.pathname === '/' || window.location.pathname === '/login') {
+              window.location.replace(dashboardPath);
+            }
+          }, 100);
+        } else {
+          Cookies.remove('jwt_token');
+          Cookies.remove('role');
+          setError('الدور الوارد من الخادم غير مدعوم');
         }
       })
       .catch((error) => {
@@ -73,7 +110,7 @@ function LoginPage() {
                   />
                 </Form.Group>
 
-                <Button variant="primary" type="submit" block>
+                <Button variant="primary" type="submit" className="w-100">
                   تسجيل الدخول
                 </Button>
               </Form>
