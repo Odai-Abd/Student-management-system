@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Card, ListGroup, Button, Container, Row, Col, Form } from "react-bootstrap";
-import { FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaSave, FaEdit, FaArrowLeft } from "react-icons/fa";
+import { FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaSave, FaEdit, FaArrowLeft, FaExclamationCircle } from "react-icons/fa";
 import api from "../../api";
 
 function AdminProfile() {
@@ -52,7 +52,7 @@ function AdminProfile() {
   };
 
   if (!userInfo) {
-    return <div>Loading...</div>;
+    return <div className="od-loading" role="status"><div className="spinner-border text-primary" /></div>;
   }
 
   return (
@@ -61,7 +61,7 @@ function AdminProfile() {
         <Col md={8}>
           <Card className="shadow-lg border-0">
             {/* تعديل لون خلفية header */}
-            <Card.Header className="text-white text-center" style={{ backgroundColor: "#2c3e50" }}>
+            <Card.Header className="text-center">
               {isEditing ? "تعديل تفاصيل الحساب" : "تفاصيل الحساب"}
             </Card.Header>
             {message && messageType === "error" && (
@@ -74,7 +74,7 @@ function AdminProfile() {
         fontSize: "16px",
       }}
     >
-      <span>❌</span>
+      <FaExclamationCircle />
       <span>{message}</span>
     </div>
   </div>
@@ -82,7 +82,7 @@ function AdminProfile() {
 
 
 
-            <Card.Body style={{  color: "white" }}>
+            <Card.Body>
               {isEditing ? (
                 <Form>
                   <Form.Group className="mb-3">
@@ -158,10 +158,9 @@ function AdminProfile() {
 
             {!isEditing && (
               <Card.Footer className="text-center">
-                <Button 
-                  variant="outline-primary" 
+                <Button
                   onClick={() => setIsEditing(true)} 
-                  style={{ backgroundColor: "#2c3e50", color: "white", borderColor: "#2c3e50" }}>
+                  variant="primary">
                   <FaEdit className="me-2" /> تعديل الملف الشخصي
                 </Button>
               </Card.Footer>

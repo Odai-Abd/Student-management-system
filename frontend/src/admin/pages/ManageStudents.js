@@ -8,7 +8,9 @@ import {
   Form,
   Spinner,
   Modal,
+  Table,
 } from "react-bootstrap";
+import { FaEdit, FaPlus, FaSearch, FaTrash, FaSave, FaTimes, FaCheckCircle, FaExclamationCircle } from "react-icons/fa";
 import api from "../../api";
 
 function ManageStudents() {
@@ -132,76 +134,79 @@ function ManageStudents() {
       .includes(searchTerm.toLowerCase())
   );
 
+  const isActive = (status) =>
+    String(status || "").trim().toLowerCase() === "نشط" ||
+    String(status || "").trim().toLowerCase() === "active";
+
   return (
     <Container className="mt-4">
       <Row className="justify-content-center">
         <Col md={10}>
           <Card className="shadow-sm border-0">
-            <Card.Header
-              style={{ backgroundColor: "#2c3e50" }}
-              className="text-white d-flex justify-content-between align-items-center p-3"
-            >
-              <Button variant="success" onClick={() => {
+            <Card.Header className="od-table-toolbar">
+              <h5 className="od-toolbar-title">إدارة الطلاب</h5>
+              <div className="od-toolbar-search">
+                <FaSearch className="od-search-icon" />
+                <Form.Control
+                  type="search"
+                  placeholder="بحث عن طالب..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  aria-label="بحث عن طالب"
+                />
+              </div>
+              <Button className="od-primary-action od-toolbar-action" onClick={() => {
                 setAddMessage("");
                 setAddMessageType("");
                 setShowAddModal(true);
               }}>
-                + إضافة طالب
+                <FaPlus /> إضافة طالب
               </Button>
-              <Form.Control
-                type="text"
-                placeholder="🔍 بحث عن طالب..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-50"
-              />
-              <h5 className="fw-bold m-0">إدارة الطلاب</h5>
             </Card.Header>
-            <Card.Body>
+            <Card.Body className="p-0">
               {loading ? (
                 <div className="text-center my-4">
                   <Spinner animation="border" variant="primary" />
                 </div>
               ) : filteredStudents.length > 0 ? (
-                filteredStudents.map((student) => (
-                  <Card key={student.id} className="mb-3 p-3 shadow-sm border-0">
-                    <Row className="align-items-center">
-                      <Col md={2}>
-                        <h6 className="fw-bold">{student.full_name}</h6>
-                      </Col>
-                      <Col md={3}>
-                        <p className="mb-1 text-muted">📧 {student.email}</p>
-                      </Col>
-                      <Col md={2}>
-                        <p className="mb-1">📞 {student.phone}</p>
-                      </Col>
-                      <Col md={3} >
-                        <p className="mb-1">
-                          <i className="bi bi-geo-alt-fill text-success"></i>{" "}
-                          {student.address}
-                        </p>
-                      </Col>
-                      <Col md={1}>
-                        <p
-                          className={`badge bg-${
-                            student.status === "نشط" ? "success" : "danger mb-1 py-2" 
-                          }`}
-                        >
-                          {student.status}
-                        </p>
-                      </Col>
-                      <Col md={1} className="text-end">
-                        <Button
-                          variant="outline-primary"
-                          size="sm"
-                          onClick={() => handleEditClick(student)}
-                        >
-                          تعديل
-                        </Button>
-                      </Col>
-                    </Row>
-                  </Card>
-                ))
+                <div className="od-table-scroll">
+                  <Table responsive hover className="od-data-table" dir="rtl">
+                    <thead>
+                      <tr>
+                        <th>الاسم الكامل</th>
+                        <th>البريد الإلكتروني</th>
+                        <th>رقم الهاتف</th>
+                        <th>العنوان</th>
+                        <th>الحالة</th>
+                        <th className="od-actions-column">الإجراءات</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredStudents.map((student) => (
+                        <tr key={student.id}>
+                          <td><strong className="od-table-name">{student.full_name}</strong></td>
+                          <td>
+                            <span dir="ltr" className="od-mixed-value unicode-bidi-isolate">{student.email}</span>
+                          </td>
+                          <td>
+                            <span dir="ltr" className="od-mixed-value unicode-bidi-isolate">{student.phone}</span>
+                          </td>
+                          <td><span className="od-address">{student.address}</span></td>
+                          <td>
+                            <span className={`od-status-badge ${isActive(student.status) ? "is-active" : "is-inactive"}`}>
+                              {isActive(student.status) ? "نشط" : "غير نشط"}
+                            </span>
+                          </td>
+                          <td className="od-actions-column">
+                            <Button className="od-edit-button" size="sm" onClick={() => handleEditClick(student)}>
+                              <FaEdit /> تعديل
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
               ) : (
                 <p className="text-center text-muted">لا يوجد طلاب متاحين</p>
               )}
@@ -228,7 +233,9 @@ function ManageStudents() {
                   fontSize: "16px",
                 }}
               >
-                <span>{updateMessageType === "error" ? "❌" : "✅"}</span>
+                {updateMessageType === "error"
+                  ? <FaExclamationCircle />
+                  : <FaCheckCircle />}
                 <span>{updateMessage}</span>
               </div>
             </div>
@@ -310,13 +317,13 @@ function ManageStudents() {
           </Modal.Body>
           <Modal.Footer>
             <Button variant="danger" onClick={handleDelete}>
-              ❌ حذف الطالب
+              <FaTrash /> حذف الطالب
             </Button>
             <Button variant="secondary" onClick={() => setShowModal(false)}>
-              🔙 رجوع
+              <FaTimes /> رجوع
             </Button>
-            <Button variant="success" onClick={handleSaveChanges}>
-              ✅ تأكيد
+            <Button className="od-primary-action" onClick={handleSaveChanges}>
+              <FaSave /> تأكيد
             </Button>
           </Modal.Footer>
         </Modal>
@@ -340,7 +347,9 @@ function ManageStudents() {
                   fontSize: "16px",
                 }}
               >
-                <span>{addMessageType === "error" ? "❌" : "✅"}</span>
+                {addMessageType === "error"
+                  ? <FaExclamationCircle />
+                  : <FaCheckCircle />}
                 <span>{addMessage}</span>
               </div>
             </div>
@@ -413,10 +422,10 @@ function ManageStudents() {
           </Modal.Body>
           <Modal.Footer>
             <Button variant="secondary" onClick={() => setShowAddModal(false)}>
-              🔙 رجوع
+              <FaTimes /> رجوع
             </Button>
-            <Button variant="success" onClick={handleAddStudent}>
-              ✅ إضافة الطالب
+            <Button className="od-primary-action" onClick={handleAddStudent}>
+              <FaPlus /> إضافة الطالب
             </Button>
           </Modal.Footer>
         </Modal>

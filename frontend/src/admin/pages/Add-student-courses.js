@@ -112,8 +112,7 @@ function AddStudentCourses() {
         <Col md={10}>
           <Card className="shadow-sm border-0">
             <Card.Header
-              className="text-white p-3"
-              style={{ backgroundColor: "#2c3e50" }}
+              className="p-3"
             >
               <h5 className="fw-bold m-0 mx-2" style={{ textAlign: "right" }}>
                 {selectedId ? "تعديل تسجيل" : "إضافة مادة إلى  طالب  "}

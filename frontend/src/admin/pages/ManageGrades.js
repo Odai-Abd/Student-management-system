@@ -99,7 +99,7 @@ function ManageGrades() {
       <Row className="justify-content-center">
         <Col md={10}>
           <Card className="shadow-sm border-0">
-          <Card.Header style={{ backgroundColor: "#2c3e50" }} className="text-white d-flex justify-content-between align-items-center p-3">
+          <Card.Header className="d-flex justify-content-between align-items-center p-3">
   <h5 className="fw-bold m-0 mx-2" style={{ textAlign: 'right', flex: 1 }}>
     {selectedGradeId ? 'تعديل درجة' : 'إضافة درجة جديدة'}
   </h5>

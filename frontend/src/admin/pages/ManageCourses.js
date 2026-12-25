@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Button, Container, Row, Col, Form, Spinner } from 'react-bootstrap';
+import { Card, Button, Container, Row, Col, Form, Spinner, Table } from 'react-bootstrap';
+import { FaEdit, FaPlus, FaSearch, FaTrash, FaSave, FaTimes } from 'react-icons/fa';
 import api from '../../api';
 
 function ManageCourses() {
@@ -74,33 +75,25 @@ function ManageCourses() {
         <Col md={10}>
           <Card className="shadow-lg border-0">
             {/* Header with improved layout */}
-            <Card.Header className="text-white d-flex justify-content-between align-items-center p-3" style={{ backgroundColor: "#2c3e50" }}>
-  <div className="d-flex gap-3" style={{ flex: 2, justifyContent: 'flex-start' }}>
-    <Button
-      variant="success"
-      onClick={() => setShowAddForm(true)}
-      style={{
-        backgroundColor: "#27ae60",
-        borderColor: "#27ae60",
-        color: "white",
-        padding: '8px 15px'
-      }}
-    >
-       إضافة مادة
-    </Button>
-  </div>
-  <Form.Control
-    type="text"
-    placeholder="🔍 بحث عن مادة..."
-    value={searchTerm}
-    onChange={(e) => setSearchTerm(e.target.value)}
-    style={{ maxWidth: '500px', margin: '0 auto' }}
-  />
-  <h5 className="fw-bold m-0" style={{ flex: 1, textAlign: 'right' }}>إدارة المواد</h5>
-</Card.Header>
+            <Card.Header className="od-table-toolbar">
+              <h5 className="od-toolbar-title">إدارة المواد</h5>
+              <div className="od-toolbar-search">
+                <FaSearch className="od-search-icon" />
+                <Form.Control
+                  type="search"
+                  placeholder="بحث عن مادة..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  aria-label="بحث عن مادة"
+                />
+              </div>
+              <Button className="od-primary-action od-toolbar-action" onClick={() => setShowAddForm(true)}>
+                <FaPlus /> إضافة مادة
+              </Button>
+            </Card.Header>
 
 
-            <Card.Body style={{ backgroundColor: "#f4f6f7" }}>
+            <Card.Body className="p-0">
               {/* Add Course Form */}
               {showAddForm && (
                 <Card className="mb-3 p-3 shadow-sm border-0 bg-light">
@@ -130,15 +123,11 @@ function ManageCourses() {
                       />
                     </Col>
                     <Col md={4} className="d-flex gap-2">
-                      <Button
-                        variant="success"
-                        onClick={handleAddCourse}
-                        style={{ backgroundColor: "#2c3e50", borderColor: "#2c3e50" }}
-                      >
-                        ✅ حفظ
+                      <Button className="od-primary-action" onClick={handleAddCourse}>
+                        <FaSave /> حفظ
                       </Button>
                       <Button variant="secondary" onClick={() => setShowAddForm(false)}>
-                        ❌ إلغاء
+                        <FaTimes /> إلغاء
                       </Button>
                     </Col>
                   </Row>
@@ -151,80 +140,80 @@ function ManageCourses() {
                   <Spinner animation="border" variant="primary" />
                 </div>
               ) : courses.length > 0 ? (
-                courses
-                  .filter((course) =>
-                    course.name.toLowerCase().includes(searchTerm.toLowerCase())
-                  )
-                  .map((course) => (
-                    <Card key={course.id} className="mb-3 p-3 shadow-sm border-0">
-                      <Row className="align-items-center">
-                        {editingCourseId === course.id ? (
-                          <>
-                            <Col md={3}>
-                              <Form.Control
-                                type="text"
-                                value={editedCourse.name}
-                                onChange={(e) => setEditedCourse({ ...editedCourse, name: e.target.value })}
-                              />
-                            </Col>
-                            <Col md={3}>
-                              <Form.Control
-                                type="text"
-                                value={editedCourse.department}
-                                onChange={(e) => setEditedCourse({ ...editedCourse, department: e.target.value })}
-                              />
-                            </Col>
-                            <Col md={2}>
-                              <Form.Control
-                                type="number"
-                                value={editedCourse.credits}
-                                onChange={(e) => setEditedCourse({ ...editedCourse, credits: Number(e.target.value) })}
-                              />
-                            </Col>
-                            <Col md={4} className="d-flex gap-2">
-                              <Button
-                                variant="success"
-                                onClick={handleSaveEdit}
-                                style={{ backgroundColor: "#2c3e50", borderColor: "#2c3e50" }}
-                              >
-                                ✅ حفظ
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                onClick={() => setEditingCourseId(null)}
-                                style={{ backgroundColor: "#2c3e50", borderColor: "#2c3e50" }}
-                              >
-                                🔙 إلغاء
-                              </Button>
-                              <Button variant="danger" onClick={() => handleDeleteCourse(course.id)}>
-                                🗑️ حذف
-                              </Button>
-                            </Col>
-                          </>
-                        ) : (
-                          <>
-                            <Col md={3}>
-                              <h6 className="fw-bold">{course.name}</h6>
-                            </Col>
-                            <Col md={3}>
-                              <p className="mb-1">{course.department}</p>
-                            </Col>
-                            <Col md={2}>
-                              <p className="mb-1">{course.credits} ساعات</p>
-                            </Col>
-                            <Col md={4} className="d-flex gap-2">
-                              <Button
-                                className='btn btn-secondary'
-                                onClick={() => handleEditClick(course)}
-                              >
-                                ✏️ تعديل
-                              </Button>
-                            </Col>
-                          </>
-                        )}
-                      </Row>
-                    </Card>
-                  ))
+                <div className="od-table-scroll">
+                  <Table responsive hover className="od-data-table" dir="rtl">
+                    <thead>
+                      <tr>
+                        <th>اسم المادة</th>
+                        <th>القسم</th>
+                        <th>الساعات المعتمدة</th>
+                        <th className="od-actions-column">الإجراءات</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {courses
+                        .filter((course) => course.name.toLowerCase().includes(searchTerm.toLowerCase()))
+                        .map((course) => (
+                          <tr key={course.id}>
+                            {editingCourseId === course.id ? (
+                              <>
+                                <td>
+                                  <Form.Control
+                                    dir="ltr"
+                                    className="od-course-name-input"
+                                    value={editedCourse.name}
+                                    onChange={(e) => setEditedCourse({ ...editedCourse, name: e.target.value })}
+                                  />
+                                </td>
+                                <td>
+                                  <Form.Control
+                                    value={editedCourse.department}
+                                    onChange={(e) => setEditedCourse({ ...editedCourse, department: e.target.value })}
+                                  />
+                                </td>
+                                <td>
+                                  <Form.Control
+                                    type="number"
+                                    min="0"
+                                    value={editedCourse.credits}
+                                    onChange={(e) => setEditedCourse({ ...editedCourse, credits: Number(e.target.value) })}
+                                  />
+                                </td>
+                                <td className="od-actions-column">
+                                  <div className="od-row-actions">
+                                    <Button className="od-primary-action" size="sm" onClick={handleSaveEdit}>
+                                      <FaSave /> حفظ
+                                    </Button>
+                                    <Button variant="secondary" size="sm" onClick={() => setEditingCourseId(null)}>
+                                      <FaTimes /> إلغاء
+                                    </Button>
+                                    <Button className="od-delete-button" size="sm" onClick={() => handleDeleteCourse(course.id)}>
+                                      <FaTrash /> حذف
+                                    </Button>
+                                  </div>
+                                </td>
+                              </>
+                            ) : (
+                              <>
+                                <td>
+                                  <strong className="od-course-name" dir="ltr">{course.name}</strong>
+                                </td>
+                                <td><span className="od-table-text">{course.department}</span></td>
+                                <td><span className="od-credit-count">{course.credits} ساعات</span></td>
+                                <td className="od-actions-column">
+                                  <div className="od-row-actions">
+                                    <Button className="od-edit-button" size="sm" onClick={() => handleEditClick(course)}>
+                                      <FaEdit /> تعديل
+                                    </Button>
+                                  </div>
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        ))}
+                    </tbody>
+                  </Table>
+                </div>
               ) : (
                 <p className="text-center text-muted">لا يوجد مواد متاحة</p>
               )}

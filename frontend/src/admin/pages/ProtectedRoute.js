@@ -15,7 +15,7 @@ const ProtectedRoute = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return <div className="od-loading" role="status" aria-label="جارٍ التحقق من الجلسة"><div className="spinner-border text-primary" /></div>;
   return role === 'admin'
     ? <Outlet />
     : <Navigate to="/" replace />;

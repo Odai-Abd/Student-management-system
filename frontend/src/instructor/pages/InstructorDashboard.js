@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Card, Container, Table, Form, Button, Row, Col } from "react-bootstrap";
+import { Card, Table, Form, Button, Row, Col } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import Cookies from "js-cookie";
+import { FaChalkboardTeacher, FaUsers, FaChartBar } from "react-icons/fa";
 import api from "../../api";
+import AppShell from "../../components/AppShell";
 
 function InstructorDashboard() {
   const [sections, setSections] = useState([]);
@@ -52,11 +54,23 @@ function InstructorDashboard() {
   };
 
   return (
-    <Container fluid className="p-4">
-      <div className="d-flex justify-content-between mb-3">
-        <h3>Instructor Dashboard</h3>
-        <Button variant="danger" onClick={logout}>Logout</Button>
-      </div>
+    <AppShell
+      title="لوحة المدرّس"
+      description="إدارة الشعب الدراسية ودرجات الطلاب"
+      roleLabel="مدرّس"
+      userName="حساب المدرّس"
+      navGroups={[{
+        label: "القائمة الرئيسية",
+        items: [
+          { key: "sections", label: "الشعب المخصصة", icon: FaChalkboardTeacher },
+          { key: "students", label: "طلاب الشعب", icon: FaUsers },
+          { key: "grades", label: "إدارة العلامات", icon: FaChartBar }
+        ]
+      }]}
+      activeKey="sections"
+      onNavigate={() => {}}
+      onLogout={logout}
+    >
       <Row>
         <Col md={4}>
           <Card>
@@ -97,7 +111,7 @@ function InstructorDashboard() {
           </Card>
         </Col>
       </Row>
-    </Container>
+    </AppShell>
   );
 }
 

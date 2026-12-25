@@ -35,13 +35,7 @@ function ViewGrades() {
       <Row className="justify-content-center">
         <Col md={10}>
           <Card className="shadow-sm border-0">
-            <Card.Header
-              style={{
-                backgroundColor: "#2c3e50",
-                color: "white",
-                textAlign: "right",
-              }}
-            >
+            <Card.Header style={{ textAlign: "right" }}>
               درجات الطالب
             </Card.Header>
 

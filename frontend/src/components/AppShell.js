@@ -1,0 +1,100 @@
+import React, { useState } from "react";
+import { FaBars, FaGraduationCap, FaSignOutAlt, FaTimes } from "react-icons/fa";
+import "./AppShell.css";
+
+function AppShell({
+  title,
+  description,
+  roleLabel,
+  userName,
+  navGroups = [],
+  activeKey,
+  onNavigate,
+  onLogout,
+  children,
+}) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const initials = String(userName || roleLabel || "OD")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0))
+    .join("")
+    .toUpperCase();
+
+  const navigate = (key) => {
+    onNavigate(key);
+    setMobileOpen(false);
+  };
+
+  return (
+    <div className="od-app-shell" dir="rtl">
+      <aside className={`od-sidebar ${mobileOpen ? "is-open" : ""}`}>
+        <div className="od-brand">
+          <div className="od-brand-mark"><FaGraduationCap /></div>
+          <div>
+            <strong>OD-university</strong>
+            <span>نظام الإدارة الأكاديمية</span>
+          </div>
+          <button className="od-sidebar-close" type="button" onClick={() => setMobileOpen(false)} aria-label="إغلاق القائمة">
+            <FaTimes />
+          </button>
+        </div>
+
+        <nav className="od-nav" aria-label="التنقل الرئيسي">
+          {navGroups.map((group) => (
+            <div className="od-nav-group" key={group.label}>
+              <div className="od-nav-label">{group.label}</div>
+              {group.items.map((item) => (
+                <button
+                  type="button"
+                  key={item.key}
+                  className={`od-nav-item ${activeKey === item.key ? "active" : ""}`}
+                  onClick={() => navigate(item.key)}
+                >
+                  {item.icon && <item.icon className="od-nav-icon" />}
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <button type="button" className="od-logout" onClick={onLogout}>
+          <FaSignOutAlt />
+          <span>تسجيل الخروج</span>
+        </button>
+      </aside>
+
+      {mobileOpen && <button className="od-overlay" type="button" aria-label="إغلاق القائمة" onClick={() => setMobileOpen(false)} />}
+
+      <main className="od-main">
+        <header className="od-topbar">
+          <div className="od-topbar-title">
+            <button className="od-menu-button" type="button" onClick={() => setMobileOpen(true)} aria-label="فتح القائمة">
+              <FaBars />
+            </button>
+            <div>
+              <h1>{title}</h1>
+              {description && <p>{description}</p>}
+            </div>
+          </div>
+          <div className="od-topbar-actions">
+            <div className="od-term-badge"><span className="od-status-dot" /> الفصل الأول 2026</div>
+            <div className="od-user-card">
+              <div className="od-avatar">{initials}</div>
+              <div>
+                <strong>{userName || "مستخدم OD"}</strong>
+                <span>{roleLabel}</span>
+              </div>
+            </div>
+          </div>
+        </header>
+        <div className="od-content">{children}</div>
+      </main>
+    </div>
+  );
+}
+
+export default AppShell;

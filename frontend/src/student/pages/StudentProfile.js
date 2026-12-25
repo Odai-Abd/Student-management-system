@@ -39,7 +39,7 @@ function StudentProfile() {
   }, [userId]);
 
   if (!studentInfo) {
-    return <div>Loading...</div>;
+    return <div className="od-loading" role="status"><div className="spinner-border text-primary" /></div>;
   }
 
   return (
@@ -47,13 +47,7 @@ function StudentProfile() {
       <Row className="justify-content-center">
         <Col md={8}>
           <Card className="shadow-sm h-100">
-            <Card.Header
-              style={{
-                backgroundColor: "#2c3e50",
-                color: "white",
-                textAlign: "right",
-              }}
-            >
+            <Card.Header style={{ textAlign: "right" }}>
               معلومات الطالب
             </Card.Header>
             <Card.Body>
