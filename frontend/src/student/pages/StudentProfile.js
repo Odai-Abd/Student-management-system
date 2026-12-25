@@ -1,42 +1,29 @@
 import React, { useState, useEffect } from "react";
 import { Card, ListGroup, Container, Row, Col } from "react-bootstrap";
 import api from "../../api";
-import Cookies from "js-cookie"; // ✅ استيراد js-cookie
-
-// دالة لاستخراج الـ ID من التوكن
-function getUserIdFromToken() {
-  const token = Cookies.get("jwt_token"); // ✅ أخذ التوكن من الكوكيز
-  if (!token) return null;
-
-  try {
-    const decodedToken = JSON.parse(atob(token.split(".")[1]));
-    return decodedToken.id;
-  } catch (error) {
-    console.error("Failed to decode token", error);
-    return null;
-  }
-}
 
 function StudentProfile() {
   const [studentInfo, setStudentInfo] = useState(null);
-  const userId = getUserIdFromToken(); // استخراج الـ ID من التوكن
 
   useEffect(() => {
-    if (!userId) {
-      console.error("User is not logged in");
-      return;
-    }
-
-    api
-      .get(`/api/student/profile/${userId}`)
+    api.get('/api/auth/me')
       .then((response) => {
-        setStudentInfo(response.data[0]);
-        console.log("Data from API:", response.data);
+        const id = response.data?.user?.id;
+        if (!id) return;
+
+        api
+          .get(`/api/student/profile/${id}`)
+          .then((profileResponse) => {
+            setStudentInfo(profileResponse.data[0]);
+          })
+          .catch((error) => {
+            console.error("Error fetching student profile data", error);
+          });
       })
       .catch((error) => {
-        console.error("Error fetching student profile data", error);
+        console.error("User is not logged in", error);
       });
-  }, [userId]);
+  }, []);
 
   if (!studentInfo) {
     return <div className="od-loading" role="status"><div className="spinner-border text-primary" /></div>;

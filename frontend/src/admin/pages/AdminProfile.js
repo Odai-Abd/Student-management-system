@@ -8,17 +8,36 @@ function AdminProfile() {
   const [updatedInfo, setUpdatedInfo] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState(""); 
-  useEffect(() => {
+  const [messageType, setMessageType] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  const loadProfile = () => {
+    setLoading(true);
+    setLoadError("");
     api
-    .get("/api/admin/profile")
+      .get("/api/admin/profile")
       .then((response) => {
         setUserInfo(response.data);
         setUpdatedInfo(response.data);
+        setLoadError("");
       })
       .catch((error) => {
         console.error("Error fetching profile data", error);
+        setLoadError(
+          error.response?.data?.message ||
+          (error.code === "ECONNABORTED"
+            ? "انتهت مهلة تحميل بيانات الحساب"
+            : "تعذر تحميل بيانات الحساب")
+        );
+      })
+      .finally(() => {
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadProfile();
   }, []);
 
   const handleChange = (e) => {
@@ -51,8 +70,36 @@ function AdminProfile() {
     setIsEditing(false);
   };
 
-  if (!userInfo) {
+  if (loading) {
     return <div className="od-loading" role="status"><div className="spinner-border text-primary" /></div>;
+  }
+
+  if (loadError) {
+    return (
+      <Container className="mt-4">
+        <Row className="justify-content-center">
+          <Col md={8}>
+            <div className="od-data-state od-data-state-error" role="alert">
+              <FaExclamationCircle />
+              <span>{loadError}</span>
+              <Button variant="outline-primary" onClick={loadProfile}>
+                إعادة المحاولة
+              </Button>
+            </div>
+          </Col>
+        </Row>
+      </Container>
+    );
+  }
+
+  if (!userInfo) {
+    return (
+      <Container className="mt-4">
+        <div className="od-data-state" role="status">
+          لا تتوفر بيانات الحساب.
+        </div>
+      </Container>
+    );
   }
 
   return (

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import Cookies from 'js-cookie';
 import api from './api';
 
 const normalizeRole = (role) =>
@@ -8,6 +9,7 @@ const normalizeRole = (role) =>
 const getDashboardPath = (role) => {
   const normalizedRole = normalizeRole(role);
   if (normalizedRole === 'admin') return '/admin-dashboard';
+  if (normalizedRole === 'registrar') return '/registrar-dashboard';
   if (normalizedRole === 'instructor') return '/instructor-dashboard';
   if (normalizedRole === 'student') return '/student-dashboard';
   return null;
@@ -24,16 +26,35 @@ const PrivateRoute = ({ element: Element, requiredRole, ...rest }) => {
     api.get('/api/auth/me')
       .then((response) => {
         if (!active) return;
-        setRole(normalizeRole(response.data?.role));
+        const serverRole = normalizeRole(
+          response.data?.user?.role ?? response.data?.role
+        );
+        if (serverRole) {
+          setRole(serverRole);
+          Cookies.set('role', serverRole, { expires: 7, path: '/' });
+          const studentId =
+            response.data?.user?.student_id || response.data?.student_id;
+          if (studentId) {
+            Cookies.set('student_id', studentId, { expires: 7, path: '/' });
+          }
+        } else {
+          setRole(null);
+        }
+        setLoading(false);
       })
       .catch((error) => {
         if (!active) return;
+        Cookies.remove('role', { path: '/' });
+        Cookies.remove('student_id', { path: '/' });
+        window.localStorage.removeItem('auth_token');
         setRole(null);
         console.log('[PrivateRoute] session rejected', {
           status: error.response?.status,
+          timeout: error.code === 'ECONNABORTED',
           requiredRole: normalizedRequiredRole,
           pathname: window.location.pathname
         });
+        setLoading(false);
       })
       .finally(() => {
         if (active) setLoading(false);

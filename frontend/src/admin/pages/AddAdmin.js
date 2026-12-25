@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, Form, Card, Container, Row, Col } from 'react-bootstrap';
 import api from '../../api';
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -9,8 +9,24 @@ function AddAdmin() {
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [role, setRole] = useState('admin');
+  const [majorId, setMajorId] = useState('');
+  const [departmentId, setDepartmentId] = useState('');
+  const [lookup, setLookup] = useState({ departments: [], majors: [] });
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+
+  useEffect(() => {
+    api
+      .get('/api/admin/academic/lookup', { withCredentials: true })
+      .then((response) => {
+        setLookup({
+          departments: response.data.departments || [],
+          majors: response.data.majors || []
+        });
+      })
+      .catch(() => setError('تعذر تحميل الأقسام والتخصصات'));
+  }, []);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -21,12 +37,15 @@ function AddAdmin() {
       password,
       phone,
       address,
+      role,
+      ...(role === 'student' ? { major_id: majorId } : {}),
+      ...(role === 'instructor' ? { department_id: departmentId } : {})
     };
 
     api
-      .post('/api/admin/add-admin', adminData)
+      .post('/api/admin/add-admin', adminData, { withCredentials: true })
       .then((response) => {
-        setSuccessMessage('تم إضافة الإداري بنجاح');
+        setSuccessMessage('تم إنشاء المستخدم بنجاح');
         setError('');
         // يمكن إعادة التوجيه إلى صفحة أخرى أو إعادة تحميل البيانات
       })
@@ -34,7 +53,7 @@ function AddAdmin() {
         if (error.response && error.response.data && error.response.data.message) {
           setError(error.response.data.message); // رسالة مخصصة من الباك اند
         } else {
-          setError('فشل في إضافة الإداري، تأكد من صحة البيانات.');
+          setError('فشل في إنشاء المستخدم، تأكد من صحة البيانات.');
         }
         setSuccessMessage('');
       });
@@ -46,7 +65,7 @@ function AddAdmin() {
         <Col md={6} sm={12}>
           <Card className="shadow-lg">
             <Card.Body>
-              <Card.Title className="text-center mb-4">إضافة ادمن</Card.Title>
+              <Card.Title className="text-center mb-4">إضافة مستخدم</Card.Title>
               {error && <div className="alert alert-danger">{error}</div>}
               {successMessage && <div className="alert alert-success">{successMessage}</div>}
               <Form onSubmit={handleSubmit}>
@@ -105,8 +124,61 @@ function AddAdmin() {
                   />
                 </Form.Group>
 
+                <Form.Group controlId="formRole" className="mb-3">
+                  <Form.Label>الدور</Form.Label>
+                  <Form.Select
+                    value={role}
+                    onChange={(e) => {
+                      setRole(e.target.value);
+                      setMajorId('');
+                      setDepartmentId('');
+                    }}
+                  >
+                    <option value="admin">أدمن</option>
+                    <option value="registrar">موظف قبول وتسجيل (registrar)</option>
+                    <option value="instructor">مدرّس</option>
+                    <option value="student">طالب</option>
+                  </Form.Select>
+                </Form.Group>
+
+                {role === 'student' && (
+                  <Form.Group controlId="formMajor" className="mb-3">
+                    <Form.Label>التخصص</Form.Label>
+                    <Form.Select
+                      value={majorId}
+                      onChange={(e) => setMajorId(e.target.value)}
+                      required
+                    >
+                      <option value="">اختر التخصص</option>
+                      {lookup.majors.map((major) => (
+                        <option key={major.id} value={major.id}>
+                          {major.name} ({major.total_credits_required || 0} ساعة)
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
+                )}
+
+                {role === 'instructor' && (
+                  <Form.Group controlId="formDepartment" className="mb-3">
+                    <Form.Label>القسم</Form.Label>
+                    <Form.Select
+                      value={departmentId}
+                      onChange={(e) => setDepartmentId(e.target.value)}
+                      required
+                    >
+                      <option value="">اختر القسم</option>
+                      {lookup.departments.map((department) => (
+                        <option key={department.id} value={department.id}>
+                          {department.name}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
+                )}
+
                 <Button variant="primary" type="submit" className="w-100">
-                  إضافة الإداري
+                  إضافة المستخدم
                 </Button>
               </Form>
             </Card.Body>

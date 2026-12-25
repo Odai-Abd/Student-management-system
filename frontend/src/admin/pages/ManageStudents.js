@@ -20,6 +20,7 @@ function ManageStudents() {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [majors, setMajors] = useState([]);
 
   const [newStudent, setNewStudent] = useState({
     full_name: "",
@@ -28,6 +29,7 @@ function ManageStudents() {
     address: "",
     status: "نشط",
     password: "",
+    major_id: "",
   });
 
   // رسائل الإضافة
@@ -40,6 +42,10 @@ function ManageStudents() {
 
   useEffect(() => {
     fetchStudents();
+    api
+      .get("/api/admin/academic/lookup", { withCredentials: true })
+      .then((response) => setMajors(response.data.majors || []))
+      .catch((error) => console.error("Error fetching majors", error));
   }, []);
 
   const fetchStudents = () => {
@@ -56,22 +62,32 @@ function ManageStudents() {
   };
 
   const handleEditClick = (student) => {
-    setSelectedStudent(student);
+    setSelectedStudent({
+      ...student,
+      status: String(student.status || "").toLowerCase() === "active" || student.status === "نشط"
+        ? "نشط"
+        : "غير نشط"
+    });
     setUpdateMessage("");
     setUpdateMessageType("");
     setShowModal(true);
   };
 
   const handleDelete = () => {
+    if (!window.confirm('هل تريد أرشفة/تعطيل هذا الطالب؟ لن يتم حذف السجل نهائياً.')) return;
     api
       .delete(`/api/admin/student/${selectedStudent.id}`)
-      .then(() => {
-        setTimeout(() => {
-          setShowModal(false);
-          fetchStudents();
-        }, 2000);
+      .then((res) => {
+        setUpdateMessage(res.data.message || "تمت أرشفة الطالب بنجاح");
+        setUpdateMessageType("success");
+        fetchStudents();
       })
-      .catch((error) => console.error("Error deleting student", error));
+      .catch((error) => {
+        setUpdateMessage(
+          error.response?.data?.message || "تعذر أرشفة الطالب"
+        );
+        setUpdateMessageType("error");
+      });
   };
 
   const handleSaveChanges = () => {
@@ -81,7 +97,7 @@ function ManageStudents() {
         email: selectedStudent.email,
         phone: selectedStudent.phone,
         address: selectedStudent.address,
-        status: selectedStudent.status === "نشط" ? "active" : "suspended",
+        status: selectedStudent.status === "نشط" ? "active" : "inactive",
       })
       .then((res) => {
         setUpdateMessage(res.data.message || "تم التحديث بنجاح");
@@ -97,6 +113,11 @@ function ManageStudents() {
   };
 
   const handleAddStudent = () => {
+    if (!newStudent.major_id) {
+      setAddMessage("التخصص مطلوب لإضافة الطالب");
+      setAddMessageType("error");
+      return;
+    }
     api
       .post("/api/admin/add-student", {
         full_name: newStudent.full_name,
@@ -105,6 +126,7 @@ function ManageStudents() {
         address: newStudent.address,
         status: newStudent.status === "نشط" ? "active" : "suspended",
         password: newStudent.password,
+        major_id: newStudent.major_id,
       })
       .then((res) => {
         setAddMessage(res.data.message || "تمت الإضافة بنجاح");
@@ -117,6 +139,7 @@ function ManageStudents() {
           address: "",
           status: "نشط",
           password: "",
+          major_id: "",
         });
       })
       .catch((error) => {
@@ -317,7 +340,7 @@ function ManageStudents() {
           </Modal.Body>
           <Modal.Footer>
             <Button variant="danger" onClick={handleDelete}>
-              <FaTrash /> حذف الطالب
+              <FaTrash /> أرشفة الطالب
             </Button>
             <Button variant="secondary" onClick={() => setShowModal(false)}>
               <FaTimes /> رجوع
@@ -417,6 +440,26 @@ function ManageStudents() {
                     setNewStudent({ ...newStudent, password: e.target.value })
                   }
                 />
+              </Form.Group>
+              <Form.Group>
+                <Form.Label>التخصص</Form.Label>
+                <Form.Select
+                  value={newStudent.major_id}
+                  onChange={(e) =>
+                    setNewStudent({ ...newStudent, major_id: e.target.value })
+                  }
+                  required
+                >
+                  <option value="">اختر التخصص</option>
+                  {majors.map((major) => (
+                    <option key={major.id} value={major.id}>
+                      {major.name} ({major.total_credits_required || 0} ساعة)
+                    </option>
+                  ))}
+                  {majors.length === 0 && (
+                    <option value="" disabled>لا توجد تخصصات نشطة</option>
+                  )}
+                </Form.Select>
               </Form.Group>
             </Form>
           </Modal.Body>

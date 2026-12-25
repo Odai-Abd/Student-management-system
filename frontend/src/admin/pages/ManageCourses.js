@@ -9,12 +9,35 @@ function ManageCourses() {
   const [loading, setLoading] = useState(true);
   const [editingCourseId, setEditingCourseId] = useState(null);
   const [editedCourse, setEditedCourse] = useState({});
-  const [newCourse, setNewCourse] = useState({ name: '', department: '', credits: '' });
+  const [newCourse, setNewCourse] = useState({
+    name: '',
+    code: '',
+    department_id: '',
+    major_id: '',
+    credits: ''
+  });
   const [showAddForm, setShowAddForm] = useState(false);
+  const [actionMessage, setActionMessage] = useState('');
+  const [departments, setDepartments] = useState([]);
+  const [majors, setMajors] = useState([]);
 
   useEffect(() => {
     fetchCourses();
+    fetchCourseLookups();
   }, []);
+
+  const fetchCourseLookups = () => {
+    api
+      .get('/api/admin/academic/lookup')
+      .then((response) => {
+        setDepartments(response.data.departments || []);
+        setMajors(response.data.majors || []);
+      })
+      .catch((error) => {
+        console.error('Error fetching course lookups', error);
+        setActionMessage('تعذر تحميل الأقسام والتخصصات النشطة');
+      });
+  };
 
   const fetchCourses = () => {
     api
@@ -45,29 +68,56 @@ function ManageCourses() {
   };
 
   const handleDeleteCourse = (id) => {
+    if (!window.confirm('هل تريد أرشفة/تعطيل هذه المادة؟ لن يتم حذفها نهائياً.')) return;
+    setActionMessage('');
     api
     .delete(`/api/admin/course/${id}`)
-      .then(() => fetchCourses())
-      .catch((error) => console.error('Error deleting course', error));
+      .then((response) => {
+        setActionMessage(response.data.message);
+        fetchCourses();
+      })
+      .catch((error) => {
+        setActionMessage(
+          error.response?.data?.message ||
+          'تعذر أرشفة المادة'
+        );
+      });
   };
 
   const handleAddCourse = () => {
+    setActionMessage('');
     api
       .post(
         '/api/admin/course',
         {
           name: newCourse.name,
-          department: newCourse.department,
+          code: newCourse.code,
+          department_id: newCourse.department_id,
           credits: Number(newCourse.credits),
         }
       )
       .then(() => {
         fetchCourses();
-        setNewCourse({ name: '', department: '', credits: '' });
+        setNewCourse({
+          name: '',
+          code: '',
+          department_id: '',
+          major_id: '',
+          credits: ''
+        });
         setShowAddForm(false);
       })
-      .catch((error) => console.error('Error adding course', error));
+      .catch((error) => {
+        setActionMessage(
+          error.response?.data?.message ||
+          'تعذر إضافة المادة'
+        );
+      });
   };
+
+  const filteredMajors = majors.filter(
+    (major) => major.department_id === newCourse.department_id
+  );
 
   return (
     <Container className="mt-4">
@@ -94,11 +144,16 @@ function ManageCourses() {
 
 
             <Card.Body className="p-0">
+              {actionMessage && (
+                <div className="alert alert-warning mx-3 mt-3" role="alert">
+                  {actionMessage}
+                </div>
+              )}
               {/* Add Course Form */}
               {showAddForm && (
                 <Card className="mb-3 p-3 shadow-sm border-0 bg-light">
                   <Row className="align-items-center">
-                    <Col md={3}>
+                    <Col md={2}>
                       <Form.Control
                         type="text"
                         placeholder="اسم المادة"
@@ -106,13 +161,44 @@ function ManageCourses() {
                         onChange={(e) => setNewCourse({ ...newCourse, name: e.target.value })}
                       />
                     </Col>
-                    <Col md={3}>
+                    <Col md={2}>
                       <Form.Control
                         type="text"
-                        placeholder="القسم"
-                        value={newCourse.department}
-                        onChange={(e) => setNewCourse({ ...newCourse, department: e.target.value })}
+                        placeholder="رمز المادة"
+                        value={newCourse.code}
+                        onChange={(e) => setNewCourse({ ...newCourse, code: e.target.value })}
                       />
+                    </Col>
+                    <Col md={2}>
+                      <Form.Select
+                        value={newCourse.department_id}
+                        onChange={(e) => setNewCourse({
+                          ...newCourse,
+                          department_id: e.target.value,
+                          major_id: ''
+                        })}
+                      >
+                        <option value="">اختر القسم</option>
+                        {departments.map((department) => (
+                          <option key={department.id} value={department.id}>
+                            {department.name}
+                          </option>
+                        ))}
+                      </Form.Select>
+                    </Col>
+                    <Col md={2}>
+                      <Form.Select
+                        value={newCourse.major_id}
+                        onChange={(e) => setNewCourse({ ...newCourse, major_id: e.target.value })}
+                        disabled={!newCourse.department_id}
+                      >
+                        <option value="">اختر التخصص</option>
+                        {filteredMajors.map((major) => (
+                          <option key={major.id} value={major.id}>
+                            {major.name} ({major.total_credits_required || 0} ساعة)
+                          </option>
+                        ))}
+                      </Form.Select>
                     </Col>
                     <Col md={2}>
                       <Form.Control
@@ -166,10 +252,21 @@ function ManageCourses() {
                                   />
                                 </td>
                                 <td>
-                                  <Form.Control
-                                    value={editedCourse.department}
-                                    onChange={(e) => setEditedCourse({ ...editedCourse, department: e.target.value })}
-                                  />
+                                  <Form.Select
+                                    value={editedCourse.department_id || ''}
+                                    onChange={(e) => setEditedCourse({
+                                      ...editedCourse,
+                                      department_id: e.target.value,
+                                      department: ''
+                                    })}
+                                  >
+                                    <option value="">اختر القسم</option>
+                                    {departments.map((department) => (
+                                      <option key={department.id} value={department.id}>
+                                        {department.name}
+                                      </option>
+                                    ))}
+                                  </Form.Select>
                                 </td>
                                 <td>
                                   <Form.Control
@@ -188,7 +285,7 @@ function ManageCourses() {
                                       <FaTimes /> إلغاء
                                     </Button>
                                     <Button className="od-delete-button" size="sm" onClick={() => handleDeleteCourse(course.id)}>
-                                      <FaTrash /> حذف
+                                      <FaTrash /> أرشفة
                                     </Button>
                                   </div>
                                 </td>

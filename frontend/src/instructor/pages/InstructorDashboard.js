@@ -2,14 +2,16 @@ import React, { useEffect, useState } from "react";
 import { Card, Table, Form, Button, Row, Col } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import Cookies from "js-cookie";
-import { FaChalkboardTeacher, FaUsers, FaChartBar } from "react-icons/fa";
+import { FaChalkboardTeacher, FaUsers, FaChartBar, FaClipboardCheck } from "react-icons/fa";
 import api from "../../api";
 import AppShell from "../../components/AppShell";
+import InstructorAttendance from "./InstructorAttendance";
 
 function InstructorDashboard() {
   const [sections, setSections] = useState([]);
   const [selected, setSelected] = useState("");
   const [students, setStudents] = useState([]);
+  const [activeKey, setActiveKey] = useState("sections");
   const navigate = useNavigate();
 
   const loadSections = async () => {
@@ -42,7 +44,6 @@ function InstructorDashboard() {
   const logout = async () => {
     await api.post("/api/auth/logout");
     Cookies.remove("student_id");
-    Cookies.remove("jwt_token");
     Cookies.remove("role");
     navigate("/");
   };
@@ -53,10 +54,17 @@ function InstructorDashboard() {
     ));
   };
 
+  const pageMeta = {
+    sections: ["لوحة المدرّس", "إدارة الشعب الدراسية ودرجات الطلاب"],
+    students: ["طلاب الشعب", "عرض طلاب الشعب المخصصة فقط"],
+    grades: ["إدارة العلامات", "تسجيل وتحديث درجات الطلاب"],
+    attendance: ["الحضور والغياب", "إنشاء الجلسات وتسجيل حضور شُعبك"]
+  };
+
   return (
     <AppShell
-      title="لوحة المدرّس"
-      description="إدارة الشعب الدراسية ودرجات الطلاب"
+      title={pageMeta[activeKey][0]}
+      description={pageMeta[activeKey][1]}
       roleLabel="مدرّس"
       userName="حساب المدرّس"
       navGroups={[{
@@ -64,20 +72,24 @@ function InstructorDashboard() {
         items: [
           { key: "sections", label: "الشعب المخصصة", icon: FaChalkboardTeacher },
           { key: "students", label: "طلاب الشعب", icon: FaUsers },
-          { key: "grades", label: "إدارة العلامات", icon: FaChartBar }
+          { key: "grades", label: "إدارة العلامات", icon: FaChartBar },
+          { key: "attendance", label: "الحضور والغياب", icon: FaClipboardCheck }
         ]
       }]}
-      activeKey="sections"
-      onNavigate={() => {}}
+      activeKey={activeKey}
+      onNavigate={setActiveKey}
       onLogout={logout}
     >
+      {activeKey === "attendance" ? (
+        <InstructorAttendance sections={sections} />
+      ) : (
       <Row>
         <Col md={4}>
           <Card>
-            <Card.Header>Assigned Sections</Card.Header>
+            <Card.Header>الشُعب المخصصة</Card.Header>
             <Card.Body>
               <Form.Select value={selected} onChange={e => loadStudents(e.target.value)}>
-                <option value="">Select section</option>
+                <option value="">اختر الشعبة</option>
                 {sections.map(section => (
                   <option key={section.id} value={section.id}>
                     {section.course_code} - {section.section_number} ({section.term_name})
@@ -89,10 +101,11 @@ function InstructorDashboard() {
         </Col>
         <Col md={8}>
           <Card>
-            <Card.Header>Students</Card.Header>
+            <Card.Header>طلاب الشعبة</Card.Header>
             <Card.Body>
-              <Table responsive bordered>
-                <thead><tr><th>Student</th><th>Midterm</th><th>Final</th><th>Total</th><th>Letter</th><th>Grade Points</th><th></th></tr></thead>
+              <div className="od-table-scroll">
+              <Table hover className="od-data-table">
+                <thead><tr><th>الطالب</th><th>نصفي</th><th>نهائي</th><th>المجموع</th><th>التقدير</th><th>النقاط</th><th></th></tr></thead>
                 <tbody>
                   {students.map((student, index) => (
                     <tr key={student.enrollment_id}>
@@ -102,15 +115,17 @@ function InstructorDashboard() {
                       <td>{student.total ?? "-"}</td>
                       <td>{student.letter_grade ?? "-"}</td>
                       <td>{student.grade_points ?? "-"}</td>
-                      <td><Button size="sm" onClick={() => saveGrade(student)}>Save</Button></td>
+                      <td><Button size="sm" onClick={() => saveGrade(student)}>حفظ</Button></td>
                     </tr>
                   ))}
                 </tbody>
               </Table>
+              </div>
             </Card.Body>
           </Card>
         </Col>
       </Row>
+      )}
     </AppShell>
   );
 }

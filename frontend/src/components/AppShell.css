@@ -169,6 +169,30 @@
 .od-user-card span { color: var(--muted); font-size: 11px; margin-top: 2px; }
 .od-content { padding: 24px 28px 36px; }
 .od-overlay { display: none; }
+.od-loading {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+}
+.od-data-state {
+  min-height: 180px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+.od-data-state-error {
+  color: #b42318;
+  border-color: #f1d2d2;
+  background: #fffafa;
+  flex-wrap: wrap;
+}
 
 .od-login-page {
   min-height: 100vh;
@@ -286,6 +310,47 @@
   text-align: left;
 }
 .od-login-button { height: 46px; }
+
+.od-demo-sandbox {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #edf0f2;
+}
+.od-demo-warning {
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: #fff8e6;
+  color: #7a5b10;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.55;
+  text-align: right;
+}
+.od-demo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.od-demo-account {
+  min-width: 0;
+  min-height: 38px;
+  border: 1px solid #dbeee7;
+  border-radius: 9px;
+  background: #f8fcfa;
+  color: #0f8a6e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.od-demo-account:hover,
+.od-demo-account:focus {
+  background: #e6f6f0;
+  border-color: #0f8a6e;
+}
 
 .od-kpi-grid {
   display: grid;
@@ -552,4 +617,5 @@
   .od-toolbar { align-items: stretch; flex-direction: column; }
   .od-login-form-panel { padding: 12px; }
   .od-login-card .card-body { padding: 24px 20px; }
+  .od-demo-grid { grid-template-columns: 1fr; }
 }

@@ -11,6 +11,7 @@ const {
 
 const router = express.Router();
 const adminOnly = [authenticate, requireRole("admin")];
+const registrarOrAdmin = [authenticate, requireRole("admin", "registrar")];
 
 router.get("/profile", ...adminOnly, async (req, res) => {
   try {
@@ -43,46 +44,168 @@ router.put("/profile", ...adminOnly, validateUserInput, async (req, res) => {
 });
 
 router.post("/add-admin", ...adminOnly, validateUserInput, async (req, res) => {
-  const { full_name, email, password, phone, address } = req.body;
-  if (!password) {
-    return res.status(400).json({ message: "Please provide all required fields" });
+  const {
+    full_name,
+    email,
+    password,
+    phone,
+    address,
+    role = "admin",
+    major_id,
+    department_id
+  } = req.body;
+  const normalizedRole = String(role).trim().toLowerCase();
+  if (!["admin", "registrar", "instructor", "student"].includes(normalizedRole)) {
+    return res.status(400).json({ message: "الدور المحدد غير مدعوم" });
   }
-
+  if (!password) {
+    return res.status(400).json({ message: "كلمة المرور مطلوبة" });
+  }
+  if (normalizedRole === "student" && !major_id) {
+    return res.status(400).json({ message: "التخصص مطلوب لحساب الطالب" });
+  }
+  if (normalizedRole === "instructor" && !department_id) {
+    return res.status(400).json({ message: "القسم مطلوب لحساب المدرّس" });
+  }
+  const client = await pool.connect();
   try {
+    await client.query("BEGIN");
     const passwordHash = await bcryptjs.hash(password, 10);
-    const result = await pool.query(
-      `INSERT INTO users (full_name, email, password_hash, role, phone, address)
-       VALUES ($1, $2, $3, 'admin', $4, $5)
+    if (normalizedRole === "student") {
+      const major = await client.query(
+        `SELECT id FROM majors
+         WHERE id = $1 AND is_active = true AND deleted_at IS NULL`,
+        [major_id]
+      );
+      if (!major.rows.length) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ message: "التخصص المحدد غير موجود أو غير نشط" });
+      }
+    }
+    if (normalizedRole === "instructor") {
+      const department = await client.query(
+        `SELECT id FROM departments
+         WHERE id = $1 AND is_active = true AND deleted_at IS NULL`,
+        [department_id]
+      );
+      if (!department.rows.length) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ message: "القسم المحدد غير موجود أو غير نشط" });
+      }
+    }
+
+    const result = await client.query(
+      `INSERT INTO users
+       (full_name, email, password_hash, role, phone, address, status, is_active, deleted_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 'active', true, NULL)
        RETURNING id`,
-      [full_name, email, passwordHash, phone, address]
+      [full_name, email, passwordHash, normalizedRole, phone, address]
     );
+
+    if (normalizedRole === "student") {
+      const countResult = await client.query("SELECT COUNT(*)::int AS count FROM students");
+      const studentNumber = `STU-${new Date().getFullYear()}-${String(countResult.rows[0].count + 1).padStart(3, "0")}`;
+      await client.query(
+        `INSERT INTO students
+         (user_id, student_number, major_id, enrollment_year, current_gpa, academic_status, is_active, deleted_at)
+         VALUES ($1, $2, $3, $4, 0.00, 'active', true, NULL)`,
+        [result.rows[0].id, studentNumber, major_id, new Date().getFullYear()]
+      );
+    }
+
+    if (normalizedRole === "instructor") {
+      const countResult = await client.query("SELECT COUNT(*)::int AS count FROM instructors");
+      const employeeNumber = `EMP-${new Date().getFullYear()}-${String(countResult.rows[0].count + 1).padStart(3, "0")}`;
+      await client.query(
+        `INSERT INTO instructors
+         (user_id, employee_number, department_id, title, is_active, deleted_at)
+         VALUES ($1, $2, $3, NULL, true, NULL)`,
+        [result.rows[0].id, employeeNumber, department_id]
+      );
+    }
+
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+       VALUES ($1, 'create', 'users', $2, $3)`,
+      [req.user.id, result.rows[0].id, JSON.stringify({ role: normalizedRole })]
+    );
+    await client.query("COMMIT");
     return res.status(201).json({
-      message: "Admin added successfully",
+      message: "تم إنشاء المستخدم بنجاح",
       id: result.rows[0].id
     });
   } catch (error) {
-    return res.status(500).json({ message: "Error adding admin to database" });
+    await client.query("ROLLBACK");
+    if (error.code === "23505") {
+      return res.status(409).json({ message: "البريد الإلكتروني مستخدم بالفعل" });
+    }
+    return res.status(500).json({ message: "تعذر إنشاء المستخدم" });
+  } finally {
+    client.release();
   }
 });
 
 router.delete("/profile/:id", ...adminOnly, async (req, res) => {
   try {
-    const result = await pool.query(
-      "DELETE FROM users WHERE id = $1 AND role = 'admin'",
+    if (req.params.id === req.user.id) {
+      return res.status(409).json({ message: "لا يمكن أرشفة حساب الأدمن الحالي" });
+    }
+    const activeAdmins = await pool.query(
+      "SELECT count(*)::int AS count FROM users WHERE role = 'admin' AND is_active = true AND deleted_at IS NULL"
+    );
+    const target = await pool.query(
+      "SELECT id FROM users WHERE id = $1 AND role = 'admin' AND is_active = true AND deleted_at IS NULL",
       [req.params.id]
     );
+    if (!target.rows.length) {
+      return res.status(404).json({ message: "Admin not found" });
+    }
+    if (activeAdmins.rows[0].count <= 1) {
+      return res.status(409).json({ message: "لا يمكن أرشفة آخر حساب أدمن نشط" });
+    }
+    const result = await pool.query(
+      "UPDATE users SET is_active = false, deleted_at = NOW(), status = 'inactive' WHERE id = $1 AND role = 'admin' RETURNING id",
+      [req.params.id]
+    );
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+       VALUES ($1, 'archive', 'users', $2, $3)`,
+      [req.user.id, req.params.id, JSON.stringify({ is_active: false })]
+    );
     return result.rowCount
-      ? res.status(200).json({ message: "deleted admin successfully" })
+      ? res.status(200).json({ message: "تم أرشفة حساب الأدمن بنجاح" })
       : res.status(404).json({ message: "Admin not found" });
   } catch (error) {
     return res.status(500).json({ message: "Error deleting admin" });
   }
 });
 
-router.post("/add-student", ...adminOnly, validateUserInput, async (req, res) => {
-  const { full_name, email, password, phone, address, status } = req.body;
+router.post("/profile/:id/restore", ...adminOnly, async (req, res) => {
+  const result = await pool.query(
+    `UPDATE users
+     SET is_active = true, deleted_at = NULL, status = 'active'
+     WHERE id = $1 AND role = 'admin' AND deleted_at IS NOT NULL
+     RETURNING id`,
+    [req.params.id]
+  );
+  if (!result.rowCount) {
+    return res.status(404).json({ message: "الأدمن المؤرشف غير موجود" });
+  }
+  await pool.query(
+    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+     VALUES ($1, 'restore', 'users', $2, $3)`,
+    [req.user.id, req.params.id, JSON.stringify({ is_active: true })]
+  );
+  return res.json({ message: "تمت استعادة حساب الأدمن بنجاح" });
+});
+
+router.post("/add-student", ...registrarOrAdmin, validateUserInput, async (req, res) => {
+  const { full_name, email, password, phone, address, status, major_id } = req.body;
   if (!password) {
     return res.status(400).json({ message: "Please provide all required fields" });
+  }
+  if (!major_id) {
+    return res.status(400).json({ message: "التخصص مطلوب لإضافة الطالب" });
   }
 
   const client = await pool.connect();
@@ -90,11 +213,15 @@ router.post("/add-student", ...adminOnly, validateUserInput, async (req, res) =>
     await client.query("BEGIN");
     const passwordHash = await bcryptjs.hash(password, 10);
     const majorResult = await client.query(
-      "SELECT id FROM majors ORDER BY code LIMIT 1"
+      `SELECT id FROM majors
+       WHERE id = $1
+         AND is_active = true AND deleted_at IS NULL
+       LIMIT 1`,
+      [major_id]
     );
     if (majorResult.rows.length === 0) {
       await client.query("ROLLBACK");
-      return res.status(400).json({ message: "A major must exist before adding a student" });
+      return res.status(400).json({ message: "التخصص المحدد غير موجود أو غير نشط" });
     }
 
     const userResult = await client.query(
@@ -114,6 +241,14 @@ router.post("/add-student", ...adminOnly, validateUserInput, async (req, res) =>
       [userResult.rows[0].id, studentNumber, majorResult.rows[0].id, new Date().getFullYear()]
     );
 
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+       VALUES ($1, 'create_student', 'students', $2, $3::jsonb)`,
+      [req.user.id, studentResult.rows[0].id, JSON.stringify({
+        major_id: majorResult.rows[0].id,
+        email
+      })]
+    );
     await client.query("COMMIT");
     return res.status(201).json({
       message: "تم اضافة الطالب بنجاح",
@@ -127,8 +262,12 @@ router.post("/add-student", ...adminOnly, validateUserInput, async (req, res) =>
   }
 });
 
-router.get("/students", ...adminOnly, async (req, res) => {
+router.get("/students", ...registrarOrAdmin, async (req, res) => {
   try {
+    const includeArchived = req.query.include_archived === "true";
+    const activeFilter = includeArchived
+      ? ""
+      : "WHERE s.is_active = true AND s.deleted_at IS NULL";
     const result = await pool.query(
       `SELECT s.id, u.full_name, u.email, u.phone, u.address, u.status,
               s.student_number, s.enrollment_year, s.current_gpa, s.academic_status,
@@ -136,6 +275,7 @@ router.get("/students", ...adminOnly, async (req, res) => {
        FROM students s
        JOIN users u ON u.id = s.user_id
        JOIN majors m ON m.id = s.major_id
+       ${activeFilter}
        ORDER BY u.full_name`
     );
     return res.json(result.rows);
@@ -144,8 +284,11 @@ router.get("/students", ...adminOnly, async (req, res) => {
   }
 });
 
-router.put("/student/:id", ...adminOnly, validateUserInput, async (req, res) => {
+router.put("/student/:id", ...registrarOrAdmin, validateUserInput, async (req, res) => {
   const { full_name, email, phone, address, status } = req.body;
+  const normalizedStatus = ["نشط", "active"].includes(status)
+    ? "active"
+    : "inactive";
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -159,101 +302,357 @@ router.put("/student/:id", ...adminOnly, validateUserInput, async (req, res) => 
     }
     await client.query(
       `UPDATE users
-       SET full_name = $1, email = $2, phone = $3, address = $4, status = $5
-       WHERE id = $6`,
+       SET full_name = $1,
+           email = $2,
+           phone = $3,
+           address = $4,
+           status = $5,
+           is_active = $6,
+           deleted_at = CASE WHEN $6 THEN NULL ELSE NOW() END
+       WHERE id = $7`,
       [
         full_name,
         email,
         phone,
         address,
-        status === "نشط" || status === "active" ? "active" : "inactive",
+        normalizedStatus,
+        normalizedStatus === "active",
         studentResult.rows[0].user_id
       ]
     );
+    await client.query(
+      `UPDATE students
+       SET academic_status = $1,
+           is_active = $2,
+           deleted_at = CASE WHEN $2 THEN NULL ELSE NOW() END
+       WHERE id = $3`,
+      [
+        normalizedStatus === "active" ? "active" : "inactive",
+        normalizedStatus === "active",
+        req.params.id
+      ]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+       VALUES ($1, 'update_student', 'students', $2, $3::jsonb)`,
+      [req.user.id, req.params.id, JSON.stringify({
+        full_name,
+        email,
+        phone,
+        address,
+        status: normalizedStatus,
+        academic_status: normalizedStatus === "active" ? "active" : "inactive"
+      })]
+    );
     await client.query("COMMIT");
-    return res.json({ message: "تم تحديث البيانات بنجاح" });
+    return res.json({
+      message: normalizedStatus === "active"
+        ? "تم تفعيل الطالب بنجاح"
+        : "تم إلغاء تفعيل الطالب بنجاح"
+    });
   } catch (error) {
     await client.query("ROLLBACK");
-    return res.status(500).json({ message: "خطا في تحديث البيانات" });
+    console.error("STUDENT_UPDATE_ERROR", { code: error.code, constraint: error.constraint, detail: error.detail });
+    return res.status(400).json({ message: "تعذر تحديث بيانات الطالب" });
   } finally {
     client.release();
   }
 });
 
-router.delete("/student/:id", ...adminOnly, async (req, res) => {
+router.delete("/student/:id", ...registrarOrAdmin, async (req, res) => {
   try {
-    const result = await pool.query(
-      `DELETE FROM users u
-       USING students s
-       WHERE s.user_id = u.id AND s.id = $1`,
+    const activeEnrollments = await pool.query(
+      "SELECT count(*)::int AS count FROM enrollments WHERE student_id = $1 AND is_active = true AND deleted_at IS NULL",
       [req.params.id]
     );
+    if (activeEnrollments.rows[0].count > 0) {
+      return res.status(409).json({ message: "لا يمكن أرشفة الطالب لوجود تسجيلات أو مواد نشطة مرتبطة به" });
+    }
+    const result = await pool.query(
+      `UPDATE users u
+       SET is_active = false, deleted_at = NOW(), status = 'inactive'
+       FROM students s
+       WHERE s.user_id = u.id
+         AND s.id = $1
+         AND s.is_active = true
+         AND s.deleted_at IS NULL
+       RETURNING s.id`,
+      [req.params.id]
+    );
+    await pool.query(
+      `UPDATE students
+       SET is_active = false, deleted_at = NOW(), academic_status = 'inactive'
+       WHERE id = $1`,
+      [req.params.id]
+    );
+    if (result.rowCount) {
+      await pool.query(
+        `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+         VALUES ($1, 'archive', 'students', $2, $3)`,
+        [req.user.id, req.params.id, JSON.stringify({ is_active: false })]
+      );
+    }
     return result.rowCount
-      ? res.json({ message: "Deleted student successfully" })
+      ? res.json({ message: "تم أرشفة الطالب بنجاح" })
       : res.status(404).json({ message: "Student not found" });
   } catch (error) {
     return res.status(500).json({ message: "Error deleting student" });
   }
 });
 
-router.post("/course", ...adminOnly, validateCredits, async (req, res) => {
-  const { name, department, credits, code, description } = req.body;
-  if (!name || !department || !credits) {
-    return res.status(400).json({ message: "Please enter all fields." });
+router.post("/student/:id/restore", ...registrarOrAdmin, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const student = await client.query(
+      "SELECT user_id FROM students WHERE id = $1 AND deleted_at IS NOT NULL",
+      [req.params.id]
+    );
+    if (!student.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "الطالب المؤرشف غير موجود" });
+    }
+    await client.query(
+      `UPDATE users
+       SET is_active = true, deleted_at = NULL, status = 'active'
+       WHERE id = $1`,
+      [student.rows[0].user_id]
+    );
+    await client.query(
+      `UPDATE students
+       SET is_active = true, deleted_at = NULL, academic_status = 'active'
+       WHERE id = $1`,
+      [req.params.id]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+       VALUES ($1, 'restore', 'students', $2, $3)`,
+      [req.user.id, req.params.id, JSON.stringify({ is_active: true })]
+    );
+    await client.query("COMMIT");
+    return res.json({ message: "تمت استعادة الطالب بنجاح" });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    return res.status(400).json({ message: "تعذر استعادة الطالب" });
+  } finally {
+    client.release();
+  }
+});
+
+router.post("/course", ...registrarOrAdmin, validateCredits, async (req, res) => {
+  const { name, department_id, credits, code, description, major_id } = req.body;
+  if (!name || !String(name).trim()) {
+    return res.status(400).json({ message: "اسم المادة مطلوب" });
+  }
+  if (!code || !String(code).trim()) {
+    return res.status(400).json({ message: "رمز المادة مطلوب" });
+  }
+  if (!department_id) {
+    return res.status(400).json({ message: "القسم مطلوب" });
+  }
+  if (credits === undefined || credits === null || credits === "" || Number(credits) <= 0) {
+    return res.status(400).json({ message: "الساعات المعتمدة مطلوبة" });
   }
   try {
     const departmentResult = await pool.query(
       `SELECT id FROM departments
-       WHERE name = $1 OR code = $1
+       WHERE id = $1
+         AND is_active = true AND deleted_at IS NULL
        LIMIT 1`,
-      [department]
+      [department_id]
     );
     if (departmentResult.rows.length === 0) {
-      return res.status(400).json({ message: "Department not found" });
+      return res.status(400).json({ message: "القسم المحدد غير موجود أو غير نشط" });
     }
-    const courseCode = code || name
-      .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, "")
-      .slice(0, 20);
-    await pool.query(
+
+    if (major_id) {
+      const majorResult = await pool.query(
+        `SELECT id FROM majors
+         WHERE id = $1
+           AND department_id = $2
+           AND is_active = true AND deleted_at IS NULL
+         LIMIT 1`,
+        [major_id, departmentResult.rows[0].id]
+      );
+      if (majorResult.rows.length === 0) {
+        return res.status(400).json({ message: "التخصص المحدد غير موجود أو لا ينتمي إلى هذا القسم" });
+      }
+    }
+
+    const courseCode = String(code).trim().toUpperCase();
+    const insertedCourse = await pool.query(
       `INSERT INTO courses (department_id, code, name, credits, description)
-       VALUES ($1, $2, $3, $4, $5)`,
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
       [departmentResult.rows[0].id, courseCode, name, Number(credits), description || null]
     );
-    return res.status(201).json({ message: "Added course successfully" });
-  } catch (error) {
-    return res.status(400).json({ message: "Can't add course" });
-  }
-});
-
-router.post("/student-course", ...adminOnly, async (req, res) => {
-  const { student_id, course_id } = req.body;
-  try {
-    const sectionResult = await pool.query(
-      `SELECT sec.id, sec.term_id
-       FROM sections sec
-       JOIN courses c ON c.id = sec.course_id
-       WHERE sec.course_id = $1
-       ORDER BY sec.id
-       LIMIT 1`,
-      [course_id]
-    );
-    if (sectionResult.rows.length === 0) {
-      return res.status(400).json({ message: "No section found for this course" });
-    }
     await pool.query(
-      `INSERT INTO enrollments (student_id, section_id, term_id, status)
-       VALUES ($1, $2, $3, 'enrolled')`,
-      [student_id, sectionResult.rows[0].id, sectionResult.rows[0].term_id]
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+       VALUES ($1, 'create_course', 'courses', $2, $3::jsonb)`,
+      [req.user.id, insertedCourse.rows[0].id, JSON.stringify({
+        department_id: departmentResult.rows[0].id,
+        code: courseCode,
+        name,
+        credits: Number(credits)
+      })]
     );
-    return res.status(201).json({ message: "Course added successfully" });
+    return res.status(201).json({ message: "تمت إضافة المادة بنجاح" });
   } catch (error) {
-    return res.status(400).json({ message: "Course already added or invalid" });
+    if (error.code === "23505") {
+      return res.status(400).json({ message: "رمز المادة مستخدم بالفعل" });
+    }
+    return res.status(400).json({ message: "تعذر إضافة المادة" });
   }
 });
 
-router.get("/student-course", ...adminOnly, async (req, res) => {
+router.post("/student-course", ...registrarOrAdmin, async (req, res) => {
+  const { student_id, course_id, section_id } = req.body;
+  if (!student_id) {
+    return res.status(400).json({ message: "الطالب مطلوب لتسجيل المادة" });
+  }
+
+  const client = await pool.connect();
   try {
+    await client.query("BEGIN");
+
+    let sectionResult;
+    if (section_id) {
+      sectionResult = await client.query(
+        `SELECT sec.id, sec.capacity, sec.term_id
+         FROM sections sec
+         JOIN courses c ON c.id = sec.course_id
+         JOIN terms t ON t.id = sec.term_id
+         WHERE sec.id = $1
+           AND sec.is_active = true AND sec.deleted_at IS NULL
+           AND c.is_active = true AND c.deleted_at IS NULL
+           AND t.is_active = true AND t.deleted_at IS NULL
+         FOR UPDATE OF sec`,
+        [section_id]
+      );
+    } else if (course_id) {
+      sectionResult = await client.query(
+        `SELECT sec.id, sec.capacity, sec.term_id
+         FROM sections sec
+         JOIN courses c ON c.id = sec.course_id
+         JOIN terms t ON t.id = sec.term_id
+         WHERE sec.course_id = $1
+           AND sec.is_active = true AND sec.deleted_at IS NULL
+           AND c.is_active = true AND c.deleted_at IS NULL
+           AND t.is_active = true AND t.deleted_at IS NULL
+         ORDER BY sec.id
+         LIMIT 1
+         FOR UPDATE OF sec`,
+        [course_id]
+      );
+    } else {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ message: "يجب اختيار شعبة أو مادة للتسجيل" });
+    }
+
+    if (sectionResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "لا توجد شعبة نشطة مرتبطة بهذه المادة في فصل نشط" });
+    }
+
+    const section = sectionResult.rows[0];
+    const duplicate = await client.query(
+      `SELECT id
+       FROM enrollments
+       WHERE student_id = $1
+         AND section_id = $2
+         AND status = 'enrolled'
+         AND is_active = true
+         AND deleted_at IS NULL
+       LIMIT 1`,
+      [student_id, section.id]
+    );
+    if (duplicate.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "الطالب مسجّل في هذه الشعبة مسبقاً" });
+    }
+
+    const countResult = await client.query(
+      `SELECT COUNT(*)::int AS enrolled_count
+       FROM enrollments
+       WHERE section_id = $1
+         AND status = 'enrolled'
+         AND is_active = true
+         AND deleted_at IS NULL`,
+      [section.id]
+    );
+    const enrolledCount = countResult.rows[0].enrolled_count;
+    if (enrolledCount >= section.capacity) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "الشعبة مكتملة ولا توجد مقاعد متاحة (السعة القصوى مستوفاة)" });
+    }
+
+    const enrollment = await client.query(
+      `INSERT INTO enrollments (student_id, section_id, term_id, status)
+       VALUES ($1, $2, $3, 'enrolled')
+       RETURNING id`,
+      [student_id, section.id, section.term_id]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+       VALUES ($1, 'enroll_student', 'enrollments', $2, $3::jsonb)`,
+      [req.user.id, enrollment.rows[0].id, JSON.stringify({
+        student_id,
+        section_id: section.id,
+        term_id: section.term_id
+      })]
+    );
+    await client.query("COMMIT");
+    return res.status(201).json({ message: "تم تسجيل الطالب في الشعبة بنجاح" });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    if (error.code === "23505") {
+      return res.status(409).json({ message: "الطالب مسجّل في هذه المادة مسبقاً" });
+    }
+    console.error("STUDENT_COURSE_ENROLL_ERROR", {
+      code: error.code,
+      constraint: error.constraint,
+      detail: error.detail
+    });
+    return res.status(400).json({ message: "تعذر تسجيل الطالب في الشعبة" });
+  } finally {
+    client.release();
+  }
+});
+
+router.get("/student-course", ...registrarOrAdmin, async (req, res) => {
+  try {
+    const studentId = req.query.student_id;
+    if (studentId) {
+      const result = await pool.query(
+        `SELECT e.id AS enrollment_id,
+                e.status,
+                c.id AS course_id,
+                c.code AS course_code,
+                c.name AS course_name,
+                sec.id AS section_id,
+                sec.section_number,
+                sec.start_time,
+                sec.end_time,
+                sec.room,
+                t.name AS term_name,
+                u.full_name AS instructor_name
+         FROM enrollments e
+         JOIN students s ON s.id = e.student_id
+         JOIN sections sec ON sec.id = e.section_id
+         JOIN courses c ON c.id = sec.course_id
+         JOIN terms t ON t.id = sec.term_id
+         LEFT JOIN instructors i ON i.id = sec.instructor_id
+         LEFT JOIN users u ON u.id = i.user_id
+         WHERE e.student_id = $1
+           AND e.status = 'enrolled'
+           AND e.is_active = true
+           AND e.deleted_at IS NULL
+         ORDER BY t.start_date DESC, c.code, sec.section_number`,
+        [studentId]
+      );
+      return res.status(200).json(result.rows);
+    }
+
     const result = await pool.query(
       `SELECT e.id, u.full_name AS student_name, c.name AS course_name,
               s.id AS student_id, c.id AS course_id
@@ -269,27 +668,81 @@ router.get("/student-course", ...adminOnly, async (req, res) => {
   }
 });
 
-router.delete("/student-course/:student_id", ...adminOnly, async (req, res) => {
+router.delete("/student-course/:student_id/:section_id", ...registrarOrAdmin, async (req, res) => {
+  const client = await pool.connect();
   try {
-    const result = await pool.query(
-      "DELETE FROM enrollments WHERE student_id = $1",
-      [req.params.student_id]
+    await client.query("BEGIN");
+    const result = await client.query(
+      `UPDATE enrollments
+       SET is_active = false, deleted_at = NOW(), status = 'dropped'
+       WHERE student_id = $1
+         AND section_id = $2
+         AND status = 'enrolled'
+         AND is_active = true
+         AND deleted_at IS NULL
+       RETURNING id`,
+      [req.params.student_id, req.params.section_id]
     );
-    return result.rowCount
-      ? res.status(200).json({ message: "Courses deleted successfully" })
-      : res.status(400).json({ message: "No courses found for this student" });
+    if (!result.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "لا يوجد تسجيل نشط لهذه المادة في الشعبة" });
+    }
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+       VALUES ($1, 'drop_student_course', 'enrollments', $2, $3::jsonb)`,
+      [req.user.id, result.rows[0].id, JSON.stringify({
+        student_id: req.params.student_id,
+        section_id: req.params.section_id,
+        status: "dropped"
+      })]
+    );
+    await client.query("COMMIT");
+    return res.status(200).json({ message: "تم سحب المادة من الطالب بنجاح" });
   } catch (error) {
-    return res.status(400).json({ message: "Error deleting courses" });
+    await client.query("ROLLBACK");
+    console.error("STUDENT_COURSE_DROP_ERROR", { code: error.code, detail: error.detail });
+    return res.status(400).json({ message: "تعذر سحب المادة من الطالب" });
+  } finally {
+    client.release();
   }
 });
 
-router.get("/courses", ...adminOnly, async (req, res) => {
+router.delete("/student-course/:student_id", ...registrarOrAdmin, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT c.id, c.code, c.name, c.credits, c.description,
+      `UPDATE enrollments
+       SET is_active = false, deleted_at = NOW(), status = 'dropped'
+       WHERE student_id = $1 AND is_active = true AND deleted_at IS NULL
+       RETURNING id`,
+      [req.params.student_id]
+    );
+    if (result.rowCount) {
+      await pool.query(
+        `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+         VALUES ($1, 'drop_student_courses', 'students', $2, $3::jsonb)`,
+        [req.user.id, req.params.student_id, JSON.stringify({ status: "dropped" })]
+      );
+    }
+    return result.rowCount
+      ? res.status(200).json({ message: "تم سحب جميع مواد الطالب بنجاح" })
+      : res.status(404).json({ message: "لا توجد مواد مسجّلة لهذا الطالب" });
+  } catch (error) {
+    return res.status(400).json({ message: "تعذر سحب مواد الطالب" });
+  }
+});
+
+router.get("/courses", ...registrarOrAdmin, async (req, res) => {
+  try {
+    const includeArchived = req.query.include_archived === "true";
+    const activeFilter = includeArchived
+      ? ""
+      : "WHERE c.is_active = true AND c.deleted_at IS NULL";
+    const result = await pool.query(
+      `SELECT c.id, c.code, c.name, c.credits, c.description, c.department_id,
               d.name AS department
        FROM courses c
        JOIN departments d ON d.id = c.department_id
+       ${activeFilter}
        ORDER BY c.code`
     );
     return res.status(200).json(result.rows);
@@ -298,15 +751,29 @@ router.get("/courses", ...adminOnly, async (req, res) => {
   }
 });
 
-router.put("/course/:id", ...adminOnly, validateCredits, async (req, res) => {
-  const { name, department, credits, code, description } = req.body;
+router.put("/course/:id", ...registrarOrAdmin, validateCredits, async (req, res) => {
+  const { name, department, department_id, credits, code, description } = req.body;
+  if (!name || !String(name).trim()) {
+    return res.status(400).json({ message: "اسم المادة مطلوب" });
+  }
+  if (!code || !String(code).trim()) {
+    return res.status(400).json({ message: "رمز المادة مطلوب" });
+  }
   try {
-    const departmentResult = await pool.query(
-      "SELECT id FROM departments WHERE name = $1 OR code = $1 LIMIT 1",
-      [department]
-    );
+    const departmentResult = department_id
+      ? await pool.query(
+          `SELECT id FROM departments
+           WHERE id = $1 AND is_active = true AND deleted_at IS NULL LIMIT 1`,
+          [department_id]
+        )
+      : await pool.query(
+          `SELECT id FROM departments
+           WHERE (name = $1 OR code = $1)
+             AND is_active = true AND deleted_at IS NULL LIMIT 1`,
+          [department]
+        );
     if (departmentResult.rows.length === 0) {
-      return res.status(400).json({ message: "Department not found" });
+      return res.status(400).json({ message: "القسم المحدد غير موجود أو غير نشط" });
     }
     const result = await pool.query(
       `UPDATE courses
@@ -315,6 +782,18 @@ router.put("/course/:id", ...adminOnly, validateCredits, async (req, res) => {
        WHERE id = $6`,
       [code || null, name, departmentResult.rows[0].id, Number(credits), description || null, req.params.id]
     );
+    if (result.rowCount) {
+      await pool.query(
+        `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+         VALUES ($1, 'update_course', 'courses', $2, $3::jsonb)`,
+        [req.user.id, req.params.id, JSON.stringify({
+          code,
+          name,
+          department_id: departmentResult.rows[0].id,
+          credits: Number(credits)
+        })]
+      );
+    }
     return result.rowCount
       ? res.status(200).json({ message: "Course updated successfully" })
       : res.status(404).json({ message: "Course not found" });
@@ -323,15 +802,60 @@ router.put("/course/:id", ...adminOnly, validateCredits, async (req, res) => {
   }
 });
 
-router.delete("/course/:id", ...adminOnly, async (req, res) => {
+router.delete("/course/:id", ...registrarOrAdmin, async (req, res) => {
   try {
-    const result = await pool.query("DELETE FROM courses WHERE id = $1", [req.params.id]);
+    const sections = await pool.query(
+      "SELECT count(*)::int AS count FROM sections WHERE course_id = $1 AND is_active = true AND deleted_at IS NULL",
+      [req.params.id]
+    );
+    const prerequisites = await pool.query(
+      `SELECT count(*)::int AS count FROM course_prerequisites
+       WHERE (course_id = $1 OR prerequisite_course_id = $1)
+         AND is_active = true AND deleted_at IS NULL`,
+      [req.params.id]
+    );
+    if (sections.rows[0].count > 0 || prerequisites.rows[0].count > 0) {
+      return res.status(409).json({ message: "لا يمكن أرشفة هذه المادة لوجود شعب أو متطلبات سابقة مرتبطة بها" });
+    }
+    const result = await pool.query(
+      `UPDATE courses
+       SET is_active = false, deleted_at = NOW()
+       WHERE id = $1 AND is_active = true AND deleted_at IS NULL
+       RETURNING id`,
+      [req.params.id]
+    );
+    if (result.rowCount) {
+      await pool.query(
+        `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+         VALUES ($1, 'archive', 'courses', $2, $3)`,
+        [req.user.id, req.params.id, JSON.stringify({ is_active: false })]
+      );
+    }
     return result.rowCount
-      ? res.status(200).json({ message: "Deleted course successfully" })
+      ? res.status(200).json({ message: "تم أرشفة المادة بنجاح" })
       : res.status(404).json({ message: "Course not found" });
   } catch (error) {
     return res.status(400).json({ message: "Error deleting course" });
   }
+});
+
+router.post("/course/:id/restore", ...registrarOrAdmin, async (req, res) => {
+  const result = await pool.query(
+    `UPDATE courses
+     SET is_active = true, deleted_at = NULL
+     WHERE id = $1 AND deleted_at IS NOT NULL
+     RETURNING id`,
+    [req.params.id]
+  );
+  if (!result.rowCount) {
+    return res.status(404).json({ message: "المادة المؤرشفة غير موجودة" });
+  }
+  await pool.query(
+    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+     VALUES ($1, 'restore', 'courses', $2, $3)`,
+    [req.user.id, req.params.id, JSON.stringify({ is_active: true })]
+  );
+  return res.json({ message: "تمت استعادة المادة بنجاح" });
 });
 
 router.get("/grades", ...adminOnly, async (req, res) => {

@@ -1,8 +1,10 @@
 
 const jwt = require("jsonwebtoken");
 
+const SUPPORTED_ROLES = ["admin", "registrar", "instructor", "student"];
+
 const authenticate = (req, res, next) => {
-  const cookieToken = req.cookies?.jwt_token || req.cookies?.token;
+  const cookieToken = req.cookies?.jwt_token;
   const authHeader = req.headers.authorization;
   const headerToken = authHeader?.startsWith("Bearer ")
     ? authHeader.slice(7)
@@ -17,12 +19,19 @@ const authenticate = (req, res, next) => {
     req.user = jwt.verify(token, process.env.JWT_SECRET);
     return next();
   } catch (error) {
-    return res.status(401).json({ message: "Invalid token" });
+    const message = error.name === "TokenExpiredError"
+      ? "Authentication token expired"
+      : "Invalid authentication token";
+    return res.status(401).json({ message });
   }
 };
 
 const requireRole = (...roles) => (req, res, next) => {
-  if (!req.user || !roles.includes(req.user.role)) {
+  const userRole = String(req.user?.role || "").trim().toLowerCase();
+  const allowedRoles = roles
+    .map((role) => String(role).trim().toLowerCase())
+    .filter((role) => SUPPORTED_ROLES.includes(role));
+  if (!req.user || !allowedRoles.includes(userRole)) {
     return res.status(403).json({ message: "Insufficient permissions" });
   }
   return next();
@@ -87,6 +96,7 @@ const validateCredits = (req, res, next) => {
 module.exports = {
   authenticate,
   requireRole,
+  SUPPORTED_ROLES,
   validateUserInput,
   validateGrade,
   validateCredits

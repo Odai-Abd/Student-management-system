@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Form, Card, Container, Row, Col } from 'react-bootstrap';
-import { FaEnvelope, FaLock, FaGraduationCap } from 'react-icons/fa';
+import {
+  FaEnvelope,
+  FaLock,
+  FaGraduationCap,
+  FaUserShield,
+  FaUserCog,
+  FaChalkboardTeacher,
+  FaUserGraduate
+} from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api';
 import Cookies from 'js-cookie';
@@ -13,23 +21,63 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 const getDashboardPath = (role) => {
   const normalizedRole = String(role || '').trim().toLowerCase();
   if (normalizedRole === 'admin') return '/admin-dashboard';
+  if (normalizedRole === 'registrar') return '/registrar-dashboard';
   if (normalizedRole === 'instructor') return '/instructor-dashboard';
   if (normalizedRole === 'student') return '/student-dashboard';
   return null;
 };
 
+const demoAccounts = [
+  {
+    role: 'admin',
+    label: 'مدير النظام',
+    email: 'lina.haddad@university.edu',
+    password: 'Admin123!',
+    icon: FaUserShield
+  },
+  {
+    role: 'registrar',
+    label: 'مسؤول التسجيل',
+    email: 'registrar@university.edu',
+    password: 'Registrar123!',
+    icon: FaUserCog
+  },
+  {
+    role: 'instructor',
+    label: 'مدرّس',
+    email: 'omar.khalil@university.edu',
+    password: 'Instructor123!',
+    icon: FaChalkboardTeacher
+  },
+  {
+    role: 'student',
+    label: 'طالب',
+    email: 'yazan.nasser@university.edu',
+    password: 'Student123!',
+    icon: FaUserGraduate
+  }
+];
+
+const demoModeEnabled =
+  process.env.REACT_APP_DEMO_MODE === 'true' ||
+  process.env.REACT_APP_PRESENTATION_MODE === 'true' ||
+  process.env.NODE_ENV === 'development';
+
 function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
     api.get('/api/auth/me')
       .then((response) => {
-        const role = String(response.data?.role || '').trim().toLowerCase();
+        const role = String(
+          response.data?.user?.role || response.data?.role || ''
+        ).trim().toLowerCase();
         const dashboardPath = getDashboardPath(role);
-        if (dashboardPath) {
+        if (dashboardPath && (window.location.pathname === '/' || window.location.pathname === '/login')) {
           navigate(dashboardPath, { replace: true });
         }
       })
@@ -38,8 +86,18 @@ function LoginPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (loading) return;
 
-    const loginData = { email, password };
+    const normalizedEmail = email.trim();
+    const normalizedPassword = password.trim();
+    if (!normalizedEmail || !normalizedPassword) {
+      setError('البريد الإلكتروني وكلمة المرور مطلوبان');
+      return;
+    }
+
+    const loginData = { email: normalizedEmail, password };
+    setLoading(true);
+    setError('');
 
     api.post('/api/auth/login', loginData)
       .then((response) => {
@@ -53,11 +111,12 @@ function LoginPage() {
           return;
         }
 
-        const studentId = response.data.student_id;
-        if (studentId) {
+        Cookies.set('role', role, { expires: 7, path: '/' });
+        const studentId = response.data.student_id || response.data.user?.student_id;
+        if (studentId != null) {
           Cookies.set('student_id', studentId, { expires: 7, path: '/' });
         } else {
-          Cookies.remove('student_id');
+          Cookies.remove('student_id', { path: '/' });
         }
 
         navigate(dashboardPath, { replace: true });
@@ -69,6 +128,9 @@ function LoginPage() {
           setError('تعذر الاتصال بالخادم');
         }
         console.error('Login failed:', error);
+      })
+      .finally(() => {
+        setLoading(false);
       });
   };
 
@@ -127,10 +189,34 @@ function LoginPage() {
                     </div>
                   </Form.Group>
 
-                  <Button variant="primary" type="submit" className="w-100 od-login-button">
-                    تسجيل الدخول
+                  <Button variant="primary" type="submit" className="w-100 od-login-button" disabled={loading}>
+                    {loading ? 'جارٍ تسجيل الدخول...' : 'تسجيل الدخول'}
                   </Button>
                 </Form>
+                {demoModeEnabled && (
+                  <section className="od-demo-sandbox" aria-label="حسابات العرض التجريبي">
+                    <div className="od-demo-warning">
+                      حسابات العرض التجريبية مخصصة لبيئة العرض فقط، وليست حسابات تسجيل عام.
+                    </div>
+                    <div className="od-demo-grid">
+                      {demoAccounts.map((account) => (
+                        <button
+                          type="button"
+                          className="od-demo-account"
+                          key={account.role}
+                          onClick={() => {
+                            setEmail(account.email);
+                            setPassword(account.password);
+                            setError('');
+                          }}
+                        >
+                          <account.icon />
+                          <span>{account.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
               </Card.Body>
             </Card>
           </Col>

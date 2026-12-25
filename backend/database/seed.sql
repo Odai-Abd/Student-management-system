@@ -3,6 +3,7 @@ inserted_users AS (
     INSERT INTO users (full_name, email, password_hash, role, phone, address, status)
     VALUES
         ('Lina Haddad', 'lina.haddad@university.edu', crypt('Admin123!', gen_salt('bf', 10)), 'admin', '+962790001000', 'Amman, Jordan', 'active'),
+        ('Rami Registrar', 'registrar@university.edu', crypt('Registrar123!', gen_salt('bf', 10)), 'registrar', '+962790001050', 'Amman, Jordan', 'active'),
         ('Omar Khalil', 'omar.khalil@university.edu', crypt('Instructor123!', gen_salt('bf', 10)), 'instructor', '+962790001101', 'Amman, Jordan', 'active'),
         ('Maya Saleh', 'maya.saleh@university.edu', crypt('Instructor123!', gen_salt('bf', 10)), 'instructor', '+962790001102', 'Irbid, Jordan', 'active'),
         ('Yazan Nasser', 'yazan.nasser@university.edu', crypt('Student123!', gen_salt('bf', 10)), 'student', '+962790002001', 'Amman, Jordan', 'active'),
@@ -91,8 +92,8 @@ inserted_prerequisites AS (
     RETURNING course_id, prerequisite_course_id
 ),
 inserted_sections AS (
-    INSERT INTO sections (course_id, term_id, instructor_id, section_number, days, start_time, end_time, room, capacity)
-    SELECT c.id, t.id, i.id, s.section_number, s.days, s.start_time, s.end_time, s.room, s.capacity
+    INSERT INTO sections (course_id, department_id, term_id, instructor_id, section_number, days, start_time, end_time, room, capacity)
+    SELECT c.id, c.department_id, t.id, i.id, s.section_number, s.days, s.start_time, s.end_time, s.room, s.capacity
     FROM (VALUES
         ('CS101', 'Fall 2025', 'EMP-CS-001', 'SEC-101', 'Sun Tue Thu', TIME '09:00', TIME '09:50', 'CS-101', 35),
         ('CS201', 'Fall 2025', 'EMP-CS-001', 'SEC-201', 'Mon Wed', TIME '10:00', TIME '11:15', 'CS-202', 30),

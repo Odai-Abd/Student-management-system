@@ -257,8 +257,14 @@ router.get(
             const student = await getStudentByUser(req.user.id);
             if (!student) return res.status(404).json({ message: "Student profile not found" });
             const result = await pool.query(
-              `DELETE FROM enrollments
-               WHERE student_id = $1 AND section_id = $2 AND status = 'enrolled'`,
+              `UPDATE enrollments
+               SET is_active = false, deleted_at = NOW(), status = 'dropped'
+               WHERE student_id = $1
+                 AND section_id = $2
+                 AND status = 'enrolled'
+                 AND is_active = true
+                 AND deleted_at IS NULL
+               RETURNING id`,
               [student.id, req.params.sectionId]
             );
             return result.rowCount

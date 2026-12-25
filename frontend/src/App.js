@@ -4,6 +4,7 @@ import AdminDashboard from './admin/pages/AdminDashboard';
 import LoginPage from './admin/pages/LoginPage';
 import StudentDashboard from './student/pages/StudentDashboard';
 import InstructorDashboard from './instructor/pages/InstructorDashboard';
+import RegistrarDashboard from './registrar/pages/RegistrarDashboard';
 import PrivateRoute from './PrivateRoute'; // استيراد مكون الحماية
 
 function App() {
@@ -19,6 +20,7 @@ function App() {
         {/* حماية مسار لوحة تحكم الطالب مع التحقق من أن الدور هو "student" */}
         <Route path="/student-dashboard" element={<PrivateRoute element={StudentDashboard} requiredRole="student" />} />
         <Route path="/instructor-dashboard" element={<PrivateRoute element={InstructorDashboard} requiredRole="instructor" />} />
+        <Route path="/registrar-dashboard" element={<PrivateRoute element={RegistrarDashboard} requiredRole="registrar" />} />
       </Routes>
     </div>
   );

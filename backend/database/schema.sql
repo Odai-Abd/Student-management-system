@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
     full_name VARCHAR(150) NOT NULL,
     email VARCHAR(255) NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    role VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'instructor', 'student')),
+    role VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'registrar', 'instructor', 'student')),
     phone VARCHAR(30),
     address TEXT,
     status VARCHAR(30) NOT NULL DEFAULT 'active',
@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS course_prerequisites (
 CREATE TABLE IF NOT EXISTS sections (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     course_id UUID NOT NULL REFERENCES courses(id) ON DELETE RESTRICT,
+    department_id UUID NOT NULL REFERENCES departments(id) ON DELETE RESTRICT,
     term_id UUID NOT NULL REFERENCES terms(id) ON DELETE RESTRICT,
     instructor_id UUID REFERENCES instructors(id) ON DELETE SET NULL,
     section_number VARCHAR(30) NOT NULL,
@@ -101,6 +102,8 @@ CREATE TABLE IF NOT EXISTS grades (
     letter_grade VARCHAR(3),
     grade_points NUMERIC(3, 2) CHECK (grade_points BETWEEN 0.00 AND 4.00),
     status VARCHAR(20) NOT NULL CHECK (status IN ('pass', 'fail', 'incomplete')),
+    workflow_status VARCHAR(20) NOT NULL DEFAULT 'published'
+        CHECK (workflow_status IN ('draft', 'submitted', 'locked', 'published')),
     updated_by UUID REFERENCES users(id) ON DELETE SET NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -116,6 +119,27 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS attendance_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    section_id UUID NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
+    session_date DATE NOT NULL,
+    topic TEXT,
+    created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (section_id, session_date)
+);
+
+CREATE TABLE IF NOT EXISTS attendance_records (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id UUID NOT NULL REFERENCES attendance_sessions(id) ON DELETE CASCADE,
+    student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    status VARCHAR(20) NOT NULL CHECK (status IN ('present', 'absent', 'excused')),
+    note TEXT,
+    updated_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (session_id, student_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_majors_department_id ON majors(department_id);
 CREATE INDEX IF NOT EXISTS idx_students_user_id ON students(user_id);
 CREATE INDEX IF NOT EXISTS idx_students_major_id ON students(major_id);
@@ -125,6 +149,7 @@ CREATE INDEX IF NOT EXISTS idx_courses_department_id ON courses(department_id);
 CREATE INDEX IF NOT EXISTS idx_course_prerequisites_prerequisite_course_id
     ON course_prerequisites(prerequisite_course_id);
 CREATE INDEX IF NOT EXISTS idx_sections_course_id ON sections(course_id);
+CREATE INDEX IF NOT EXISTS idx_sections_department_id ON sections(department_id);
 CREATE INDEX IF NOT EXISTS idx_sections_term_id ON sections(term_id);
 CREATE INDEX IF NOT EXISTS idx_sections_instructor_id ON sections(instructor_id);
 CREATE INDEX IF NOT EXISTS idx_enrollments_student_id ON enrollments(student_id);
@@ -135,3 +160,10 @@ CREATE INDEX IF NOT EXISTS idx_grades_updated_by ON grades(updated_by);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_user_id ON audit_logs(actor_user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs(entity_type, entity_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_attendance_sessions_section_date
+    ON attendance_sessions(section_id, session_date);
+CREATE INDEX IF NOT EXISTS idx_attendance_records_session
+    ON attendance_records(session_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_records_student
+    ON attendance_records(student_id);
+CREATE INDEX IF NOT EXISTS idx_grades_workflow_status ON grades(workflow_status);

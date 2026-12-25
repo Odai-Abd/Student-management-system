@@ -56,7 +56,7 @@ function ManageGrades() {
       midterm,
       final,
       total: parseInt(midterm) + parseInt(final),
-      status: parseInt(midterm) + parseInt(final) >= 50 ? 'Pass' : 'Fail',
+      status: parseInt(midterm) + parseInt(final) >= 50 ? 'pass' : 'fail',
     };
 
     if (selectedGradeId) {
@@ -176,7 +176,8 @@ function ManageGrades() {
                   </Form>
 
                   <h6 className="mt-4">جميع الدرجات</h6>
-                  <Table striped bordered hover className="mt-3">
+                  <div className="od-table-scroll">
+                  <Table hover className="od-data-table mt-3">
                     <thead>
                       <tr>
                         <th>اسم الطالب</th>
@@ -196,7 +197,7 @@ function ManageGrades() {
                           <td>{grade.midterm}</td>
                           <td>{grade.final}</td>
                           <td>{grade.total}</td>
-                          <td>{grade.status}</td>
+                          <td>{grade.status === 'pass' ? 'ناجح' : grade.status === 'fail' ? 'راسب' : grade.status}</td>
                           <td>
                             <Button
                               variant="info"
@@ -209,6 +210,7 @@ function ManageGrades() {
                       ))}
                     </tbody>
                   </Table>
+                  </div>
                 </>
               )}
             </Card.Body>

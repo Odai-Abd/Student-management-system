@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FaHome, FaBook, FaChartBar, FaCalendarAlt } from 'react-icons/fa';
+import { FaHome, FaBook, FaChartBar, FaCalendarAlt, FaClipboardCheck } from 'react-icons/fa';
 import StudentProfile from './StudentProfile';  // صفحة عرض وتعديل معلومات الطالب
 import ViewCourses from './ViewCourses';  // صفحة عرض المواد الدراسية
 import ViewGrades from './ViewGrades';  // صفحة عرض العلامات
@@ -8,6 +8,7 @@ import Cookies from 'js-cookie';
 import api from '../../api';
 import StudentAcademic from './StudentAcademic';
 import AppShell from '../../components/AppShell';
+import StudentAttendance from './StudentAttendance';
 
 function StudentDashboard() {
   const [activeComponent, setActiveComponent] = useState('profile');
@@ -19,9 +20,8 @@ function StudentDashboard() {
       await api.post('/api/auth/logout');
   
       // بعد نجاح الطلب، تقدر تحذف الكوكي المحلي (لو موجود) وتعيد التوجيه
-      Cookies.remove('student_id');
-      Cookies.remove('jwt_token')
-      Cookies.remove('role');
+      Cookies.remove('student_id', { path: '/' });
+      Cookies.remove('role', { path: '/' });
       navigate('/');
     } catch (error) {
       console.error('خطأ أثناء تسجيل الخروج:', error);
@@ -39,6 +39,8 @@ function StudentDashboard() {
         return <ViewGrades />;
       case 'academic':
         return <StudentAcademic />;
+      case 'attendance':
+        return <StudentAttendance />;
       default:
         return <StudentProfile />;
     }
@@ -51,7 +53,8 @@ function StudentDashboard() {
         { key: 'profile', label: 'الملف الشخصي', icon: FaHome },
         { key: 'courses', label: 'المواد الدراسية', icon: FaBook },
         { key: 'grades', label: 'الدرجات والنتائج', icon: FaChartBar },
-        { key: 'academic', label: 'GPA والتسجيل والشعب', icon: FaCalendarAlt }
+        { key: 'academic', label: 'GPA والتسجيل والشعب', icon: FaCalendarAlt },
+        { key: 'attendance', label: 'الحضور والغياب', icon: FaClipboardCheck }
       ]
     }
   ];
@@ -60,7 +63,8 @@ function StudentDashboard() {
     profile: ['الملف الشخصي', 'عرض وتحديث بيانات الطالب'],
     courses: ['المواد الدراسية', 'جدول ومواد الفصل الحالي'],
     grades: ['الدرجات والنتائج', 'نتائج المواد والمعدل'],
-    academic: ['التسجيل الأكاديمي', 'إدارة الشعب والتسجيل وGPA وCGPA']
+    academic: ['التسجيل الأكاديمي', 'إدارة الشعب والتسجيل وGPA وCGPA'],
+    attendance: ['الحضور والغياب', 'سجل الحضور ونسبة الالتزام']
   };
 
   return (

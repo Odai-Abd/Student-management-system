@@ -36,9 +36,8 @@ function AdminDashboard() {
       await api.post('/api/auth/logout');
   
       // بعد نجاح الطلب، تقدر تحذف الكوكي المحلي (لو موجود) وتعيد التوجيه
-      Cookies.remove('student_id');
-      Cookies.remove('jwt_token')
-      Cookies.remove('role');
+      Cookies.remove('student_id', { path: '/' });
+      Cookies.remove('role', { path: '/' });
       navigate('/');
     } catch (error) {
       console.error('خطأ أثناء تسجيل الخروج:', error);
@@ -82,7 +81,7 @@ function AdminDashboard() {
       label: 'الإعدادات والهيكل',
       items: [
         { key: 'student-courses', label: 'إضافة مواد للطالب', icon: FaBuilding },
-        { key: 'add-admin', label: 'إضافة أدمن', icon: FaUserPlus },
+        { key: 'add-admin', label: 'إضافة مستخدم', icon: FaUserPlus },
         { key: 'academic', label: 'الأقسام والتخصصات والفصول والشعب', icon: FaUsersCog }
       ]
     }
@@ -94,7 +93,7 @@ function AdminDashboard() {
     courses: ['إدارة المواد', 'إدارة المواد الدراسية وبرامجها'],
     grades: ['إدارة العلامات', 'متابعة وتعديل درجات الطلاب'],
     'student-courses': ['تسجيل المواد', 'ربط الطلاب بموادهم الدراسية'],
-    'add-admin': ['إضافة أدمن', 'إنشاء حساب مسؤول جديد'],
+    'add-admin': ['إضافة مستخدم', 'إنشاء حساب أدمن أو موظف قبول وتسجيل أو مدرس أو طالب'],
     academic: ['الهيكل الأكاديمي', 'الأقسام والتخصصات والفصول والشعب']
   };
 

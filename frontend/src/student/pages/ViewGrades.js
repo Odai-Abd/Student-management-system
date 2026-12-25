@@ -45,7 +45,8 @@ function ViewGrades() {
                   <Spinner animation="border" variant="primary" />
                 </div>
               ) : (
-                <Table striped bordered hover className="mt-3">
+                <div className="od-table-scroll">
+                <Table hover className="od-data-table mt-3">
                   <thead>
                     <tr>
                       <th>اسم المادة</th>
@@ -75,6 +76,7 @@ function ViewGrades() {
                     )}
                   </tbody>
                 </Table>
+                </div>
               )}
             </Card.Body>
           </Card>

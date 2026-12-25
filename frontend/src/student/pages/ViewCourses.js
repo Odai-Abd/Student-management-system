@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Container, Row, Col, Spinner } from 'react-bootstrap';
+import { Card, Container, Row, Col, Spinner, Table } from 'react-bootstrap';
 import api from '../../api';
 import Cookies from 'js-cookie'; // ✅ استيراد js-cookie
 
@@ -46,21 +46,20 @@ function ViewStudentCourses() {
                   <Spinner animation="border" variant="primary" />
                 </div>
               ) : courses.length > 0 ? (
-                courses.map((course) => (
-                  <Card key={course.id} className="mb-3 p-3 px-3 shadow-sm border-0">
-                    <Row className="align-items-center">
-                      <Col md={5}>
-                        <h6 className="fw-bold">{course.name}</h6>
-                      </Col>
-                      <Col md={4}>
-                        <p className="mb-1">{course.department}</p>
-                      </Col>
-                      <Col md={3}>
-                        <p className="mb-1">{course.credits} ساعات</p>
-                      </Col>
-                    </Row>
-                  </Card>
-                ))
+                <div className="od-table-scroll">
+                  <Table hover className="od-data-table" dir="rtl">
+                    <thead><tr><th>اسم المادة</th><th>القسم</th><th>الساعات</th></tr></thead>
+                    <tbody>
+                      {courses.map((course) => (
+                        <tr key={course.id}>
+                          <td><strong>{course.name}</strong></td>
+                          <td>{course.department}</td>
+                          <td>{course.credits}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
               ) : (
                 <p className="text-center text-muted">لا توجد دورات للطالب</p>
               )}

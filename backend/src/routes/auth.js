@@ -6,13 +6,56 @@ const { authenticate } = require("../middleware/middleware");
 
 const router = express.Router();
 
-router.get("/me", authenticate, (req, res) => {
-  return res.status(200).json({
-    id: req.user.id,
-    email: req.user.email,
-    role: String(req.user.role || "").trim().toLowerCase()
-  });
-});
+const isProduction = process.env.NODE_ENV === "production";
+const jwtCookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: "lax",
+  maxAge: 60 * 60 * 1000,
+  path: "/"
+};
+
+const getSessionUser = async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, full_name, email, role, status
+       FROM users
+       WHERE id = $1`,
+      [req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({ message: "Session user not found" });
+    }
+
+    const user = result.rows[0];
+    let studentId = null;
+    if (String(user.role || "").trim().toLowerCase() === "student") {
+      const studentResult = await pool.query(
+        "SELECT id FROM students WHERE user_id = $1",
+        [user.id]
+      );
+      studentId = studentResult.rows[0]?.id || null;
+    }
+
+    return res.status(200).json({
+      user: {
+        id: user.id,
+        full_name: user.full_name,
+        email: user.email,
+        role: String(user.role || "").trim().toLowerCase(),
+        student_id: studentId,
+        status: user.status
+      }
+    });
+  } catch (error) {
+    console.error("AUTH_ME_ERROR:", error);
+    return res.status(500).json({ message: "Database error" });
+  }
+};
+
+router.get("/me", authenticate, getSessionUser);
+router.get("/profile", authenticate, getSessionUser);
 
 router.post("/login", async (req, res) => {
   const { email, password } = req.body;
@@ -48,7 +91,8 @@ router.post("/login", async (req, res) => {
     }
 
     let studentId = null;
-    if (user.role === "student") {
+    const normalizedRole = String(user.role || "").trim().toLowerCase();
+    if (normalizedRole === "student") {
       const studentResult = await pool.query(
         "SELECT id FROM students WHERE user_id = $1",
         [user.id]
@@ -63,28 +107,22 @@ router.post("/login", async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
+      { id: user.id, email: user.email, role: normalizedRole },
       jwtSecret,
       { expiresIn: "1h" }
     );
 
-    res.cookie("jwt_token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 60 * 60 * 1000,
-      path: "/"
-    });
+    res.cookie("jwt_token", token, jwtCookieOptions);
 
     return res.json({
       message: "Login successful",
-      role: user.role,
+      role: normalizedRole,
       student_id: studentId,
       user: {
         id: user.id,
         full_name: user.full_name,
         email: user.email,
-        role: user.role,
+        role: normalizedRole,
         phone: user.phone,
         address: user.address,
         status: user.status
@@ -102,18 +140,8 @@ router.post("/login", async (req, res) => {
 });
 
 const logout = (req, res) => {
-  res.clearCookie("jwt_token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/"
-  });
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/"
-  });
+  res.clearCookie("jwt_token", jwtCookieOptions);
+  res.clearCookie("token", jwtCookieOptions);
   return res.status(200).json({ message: "تم تسجيل الخروج بنجاح" });
 };
 

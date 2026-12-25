@@ -1,0 +1,117 @@
+# OD-university | Student Management System
+
+OD-university is a full-stack academic management system for university students, instructors, registrars, and administrators. The portfolio build uses a unified RTL interface, role-based dashboards, secure cookie authentication, attendance, and grade workflows.
+
+## Technology
+
+- Frontend: React 19, React Router, Axios, React Bootstrap
+- Backend: Node.js, Express
+- Database: PostgreSQL on Supabase
+- Authentication: JWT in an HttpOnly `jwt_token` cookie
+
+## Roles
+
+| Role | Account creation / management |
+|---|---|
+| `admin` | Admin-only routes create and manage administrators and full system data. |
+| `registrar` | Admin or registrar can manage students, courses, sections, terms, prerequisites, and enrollment/drop operations. Registrar cannot manage admins or grade routes. |
+| `instructor` | Admin creates or assigns instructor accounts and sections. An instructor manages only assigned sections. |
+| `student` | Registrar or admin creates student accounts. There is no public registration route. |
+
+Demo seed accounts are listed in `backend/database/seed.sql`. Demo buttons on the login page fill credentials only; they do not create accounts or bypass login.
+
+## Permission and Ownership Matrix
+
+| Capability | admin | registrar | instructor | student |
+|---|:---:|:---:|:---:|:---:|
+| Admin account management | Yes | No | No | No |
+| Students and courses | Yes | Yes | Read only in owned context | Own profile only |
+| Sections and enrollment/drop | Yes | Yes | Owned sections only | Own enrollment |
+| Grade management | Yes | No | Owned sections only | Own grades only |
+| Create/update attendance | Yes | Yes | Owned sections only | No |
+| Mark record excused | Yes | Yes | No | No |
+| Read own attendance | Yes | Yes | Yes, owned students | Own record only |
+
+Section ownership is enforced by joining `sections.instructor_id` to the authenticated instructor's user ID. A student must have an active enrollment in a section before attendance or grade operations. Student access is additionally checked against `students.user_id`.
+
+Grades use `workflow_status` with `draft`, `submitted`, `locked`, and `published` states. Existing records are migrated to `published` to preserve compatibility. Non-admin instructors cannot modify locked grades. Administrative and excused-attendance changes are recorded in `audit_logs` when that table is available.
+
+## Authentication
+
+1. Login calls `POST /api/auth/login`.
+2. The backend sets `jwt_token` as an HttpOnly, `SameSite=Strict` cookie with `Path=/`.
+3. Frontend Axios is configured with `withCredentials: true`.
+4. Protected pages call `GET /api/auth/me`, which reads the session cookie or an optional Bearer fallback.
+5. `/api/auth/me` returns `200` with the authoritative database user or `401` for a missing/expired/invalid session.
+6. RBAC failures return `403`; missing or invalid authentication returns `401`.
+
+Logout uses `res.clearCookie("jwt_token", ...)` with the same path and cookie options used during login.
+
+## Running Locally
+
+```bash
+cd backend
+npm install
+cp .env.example .env
+npm run dev
+```
+
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm start
+```
+
+Set `REACT_APP_DEMO_MODE=true` only for an approved demonstration environment. The default is `false`. Demo mode is also available during local CRA development or when `REACT_APP_PRESENTATION_MODE=true`.
+
+## Supabase Migration 002
+
+Migration `002_attendance_and_registrar.sql` is additive and transactional. It adds the registrar role, attendance tables, grade workflow status, and section department linkage without deleting existing data.
+
+### Supabase SQL Editor
+
+1. Create a database backup or point-in-time restore checkpoint.
+2. Open `backend/migrations/002_attendance_and_registrar.sql`.
+3. Run the complete file once in the SQL Editor.
+4. Confirm that sample results are present and existing grade counts were not removed.
+
+### Node migration runner
+
+```bash
+cd backend
+node migrations/run_migration.js
+```
+
+The runner requires `DATABASE_URL` and applies the migration inside the SQL transaction. Do not rerun the seed scripts against a shared or production database unless a controlled reset is intended.
+
+Verification SQL:
+
+```sql
+SELECT conname, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = 'users'::regclass AND contype = 'c';
+
+SELECT * FROM attendance_sessions LIMIT 10;
+SELECT * FROM attendance_records LIMIT 10;
+SELECT id, workflow_status FROM grades LIMIT 10;
+```
+
+## Testing Access
+
+- Anonymous `GET /api/auth/me`: expect `401`.
+- Student requesting `/api/admin/profile`: expect `403`.
+- Instructor requesting another instructor's section or grade: expect `403`.
+- Student requesting another student's `/api/attendance/students/:id/summary`: expect `403`.
+- Registrar requesting grade management routes: expect `403`.
+
+Example frontend build:
+
+```bash
+cd frontend
+npm run build
+```
+
+## Deferred Academic Advisor
+
+The academic advisor feature using Groq AI is deferred to the next phase. It is not part of the current authentication, attendance, registrar, or RBAC implementation.

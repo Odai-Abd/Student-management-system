@@ -79,7 +79,7 @@ router.put("/grades/:gradeId", validateGrade, async (req, res) => {
        JOIN enrollments e ON e.id = g.enrollment_id
        JOIN sections sec ON sec.id = e.section_id
        LEFT JOIN instructors i ON i.id = sec.instructor_id
-       WHERE g.id = $1`,
+       WHERE g.id = $1 AND e.status IN ('enrolled', 'completed')`,
       [req.params.gradeId]
     );
     if (!gradeResult.rows.length) {
@@ -91,12 +91,17 @@ router.put("/grades/:gradeId", validateGrade, async (req, res) => {
       await client.query("ROLLBACK");
       return res.status(403).json({ message: "Grade is outside your assigned sections" });
     }
+    if (oldGrade.workflow_status === "locked" && req.user.role !== "admin") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ message: "Locked grades cannot be modified" });
+    }
 
     const grade = calculateGrade(midterm, final);
     const updated = await client.query(
       `UPDATE grades
        SET midterm = $1, final = $2, total = $3, letter_grade = $4,
-           grade_points = $5, status = $6, updated_by = $7, updated_at = NOW()
+           grade_points = $5, status = $6, workflow_status = 'submitted',
+           updated_by = $7, updated_at = NOW()
        WHERE id = $8
        RETURNING *`,
       [midterm, final, grade.total, grade.letter_grade, grade.grade_points, grade.status, req.user.id, req.params.gradeId]
@@ -138,13 +143,15 @@ router.put("/enrollments/:enrollmentId/grade", validateGrade, async (req, res) =
     await client.query("BEGIN");
     const ownership = await client.query(
       `SELECT e.id, g.id AS grade_id, g.midterm, g.final, g.total,
-              g.letter_grade, g.grade_points, g.status
+             g.letter_grade, g.grade_points, g.status, g.workflow_status
        FROM enrollments e
        JOIN sections sec ON sec.id = e.section_id
        LEFT JOIN instructors i ON i.id = sec.instructor_id
        LEFT JOIN users u ON u.id = i.user_id
        LEFT JOIN grades g ON g.enrollment_id = e.id
-       WHERE e.id = $1 AND (u.id = $2 OR $3 = 'admin')`,
+        WHERE e.id = $1
+          AND e.status IN ('enrolled', 'completed')
+          AND (u.id = $2 OR $3 = 'admin')`,
       [req.params.enrollmentId, req.user.id, req.user.role]
     );
     if (!ownership.rows.length) {
@@ -153,15 +160,20 @@ router.put("/enrollments/:enrollmentId/grade", validateGrade, async (req, res) =
     }
 
     const old = ownership.rows[0];
+    if (old.workflow_status === "locked" && req.user.role !== "admin") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ message: "Locked grades cannot be modified" });
+    }
     const grade = calculateGrade(midterm, final);
     const updated = await client.query(
       `INSERT INTO grades
-       (enrollment_id, midterm, final, total, letter_grade, grade_points, status, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       (enrollment_id, midterm, final, total, letter_grade, grade_points, status, workflow_status, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'submitted', $8)
        ON CONFLICT (enrollment_id)
        DO UPDATE SET midterm = EXCLUDED.midterm, final = EXCLUDED.final,
                      total = EXCLUDED.total, letter_grade = EXCLUDED.letter_grade,
                      grade_points = EXCLUDED.grade_points, status = EXCLUDED.status,
+                     workflow_status = 'submitted',
                      updated_by = EXCLUDED.updated_by, updated_at = NOW()
        RETURNING *`,
       [req.params.enrollmentId, midterm, final, grade.total, grade.letter_grade, grade.grade_points, grade.status, req.user.id]
