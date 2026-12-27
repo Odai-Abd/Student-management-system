@@ -12,20 +12,28 @@ const attendanceRoutes = require("./routes/attendanceRoutes");
 
 const app = express();
 
-const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:3000")
+const rawOrigins =
+  process.env.CLIENT_URL ||
+  process.env.CORS_ORIGIN ||
+  "http://localhost:3000";
+
+const allowedOrigins = rawOrigins
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error("Origin not allowed by CORS"));
-  },
-  credentials: true
-}));
+app.use(
+  cors({
+    origin(origin, callback) {
+      const normalizedOrigin = origin ? origin.replace(/\/+$/, "") : origin;
+      if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Origin not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -44,8 +52,8 @@ app.post("/api/logout", (req, res) => {
   const cookieOptions = {
     httpOnly: true,
     secure: isProduction,
-    sameSite: "lax",
-    path: "/"
+    sameSite: isProduction ? "none" : "lax",
+    path: "/",
   };
   res.clearCookie("jwt_token", cookieOptions);
   res.clearCookie("token", cookieOptions);
