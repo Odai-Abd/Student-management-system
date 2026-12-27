@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Form, Card, Container, Row, Col } from 'react-bootstrap';
 import {
   FaEnvelope,
   FaLock,
+  FaEye,
+  FaEyeSlash,
+  FaSignInAlt,
   FaGraduationCap,
   FaUserShield,
   FaUserCog,
@@ -10,13 +12,9 @@ import {
   FaUserGraduate
 } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
-import api from '../../api';
 import Cookies from 'js-cookie';
-import '../../components/AppShell.css';
-
-
-// استيراد ملف CSS الخاص بـ Bootstrap
-import 'bootstrap/dist/css/bootstrap.min.css';
+import api from '../../api';
+import './LoginPage.css';
 
 const getDashboardPath = (role) => {
   const normalizedRole = String(role || '').trim().toLowerCase();
@@ -30,7 +28,7 @@ const getDashboardPath = (role) => {
 const demoAccounts = [
   {
     role: 'admin',
-    label: 'مدير النظام',
+    label: 'مراقب النظام',
     email: 'admin@od-university.edu',
     password: '12345678',
     icon: FaUserShield
@@ -44,7 +42,7 @@ const demoAccounts = [
   },
   {
     role: 'instructor',
-    label: 'مدرّس',
+    label: 'مدرس',
     email: 'instructor@od-university.edu',
     password: '12345678',
     icon: FaChalkboardTeacher
@@ -63,21 +61,30 @@ const demoModeEnabled =
   process.env.REACT_APP_PRESENTATION_MODE === 'true' ||
   process.env.NODE_ENV === 'development';
 
+const hasArabic = (text) => typeof text === 'string' && /[\u0600-\u06FF]/.test(text);
+
 function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    api.get('/api/auth/me')
+    api
+      .get('/api/auth/me')
       .then((response) => {
         const role = String(
           response.data?.user?.role || response.data?.role || ''
-        ).trim().toLowerCase();
+        )
+          .trim()
+          .toLowerCase();
         const dashboardPath = getDashboardPath(role);
-        if (dashboardPath && (window.location.pathname === '/' || window.location.pathname === '/login')) {
+        if (
+          dashboardPath &&
+          (window.location.pathname === '/' || window.location.pathname === '/login')
+        ) {
           navigate(dashboardPath, { replace: true });
         }
       })
@@ -99,11 +106,14 @@ function LoginPage() {
     setLoading(true);
     setError('');
 
-    api.post('/api/auth/login', loginData)
+    api
+      .post('/api/auth/login', loginData)
       .then((response) => {
         const role = String(
           response.data.role || response.data.user?.role || ''
-        ).trim().toLowerCase();
+        )
+          .trim()
+          .toLowerCase();
 
         const dashboardPath = getDashboardPath(role);
         if (!dashboardPath) {
@@ -121,109 +131,191 @@ function LoginPage() {
 
         navigate(dashboardPath, { replace: true });
       })
-      .catch((error) => {
-        if (error.response?.status === 400 || error.response?.status === 403) {
-          const responseMessage = error.response?.data?.message;
-          const arabicMessage = responseMessage && /[\u0600-\u06FF]/.test(responseMessage);
-          setError(arabicMessage ? responseMessage : 'البريد الإلكتروني أو كلمة المرور غير صحيحة');
+      .catch((err) => {
+        const status = err.response?.status;
+        const responseMessage = err.response?.data?.message;
+
+        if (status === 429) {
+          setError(
+            hasArabic(responseMessage)
+              ? responseMessage
+              : 'تم تجاوز عدد المحاولات المسموح بها. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.'
+          );
+        } else if (status === 401 || status === 403) {
+          setError(
+            hasArabic(responseMessage)
+              ? responseMessage
+              : 'البريد الإلكتروني أو كلمة المرور غير صحيحة'
+          );
+        } else if (status === 400) {
+          setError(
+            hasArabic(responseMessage)
+              ? responseMessage
+              : 'يرجى التحقق من صحة البريد الإلكتروني وكلمة المرور'
+          );
         } else {
-          setError('تعذر الاتصال بالخادم');
+          setError('تعذر الاتصال بالخادم. يرجى المحاولة لاحقاً.');
         }
-        console.error('Login failed:', error);
+
+        console.error('Login failed:', err);
       })
       .finally(() => {
         setLoading(false);
       });
   };
 
+  const handleDemoFill = (account) => {
+    setEmail(account.email);
+    setPassword(account.password);
+    setError('');
+  };
+
   return (
-    <main className="od-login-page" dir="rtl">
-      <Container fluid>
-        <Row className="od-login-grid">
-          <Col lg={7} className="od-login-brand-panel d-none d-lg-flex">
-            <div className="od-login-brand">
-              <div className="od-login-logo"><FaGraduationCap /></div>
-              <h1>OD-university</h1>
-              <p>نظام الإدارة الأكاديمية</p>
-              <div className="od-login-feature">
-                <span className="od-status-dot" />
-                إدارة أكاديمية واضحة ومتاحة للجميع
+    <main
+      className="od-auth-page"
+      dir="rtl"
+      style={{
+        backgroundImage: `url(${process.env.PUBLIC_URL || ''}/bg.jpeg)`
+      }}
+    >
+      <div className="od-auth-backdrop" aria-hidden="true" />
+
+      <section className="od-auth-card" aria-label="تسجيل الدخول إلى نظام OD-university">
+        {/* Right Column (RTL): Login Form */}
+        <div className="od-auth-form-panel">
+          <div className="od-auth-heading">
+            <h1>مرحباً بك</h1>
+            <p>سجل الدخول للوصول إلى حسابك الأكاديمي</p>
+          </div>
+
+          {error && (
+            <div className="od-auth-error" role="alert" aria-live="polite">
+              {error}
+            </div>
+          )}
+
+          <form className="od-auth-form" onSubmit={handleSubmit} noValidate>
+            <div className="od-auth-field">
+              <label htmlFor="od-login-email" className="od-auth-label">
+                البريد الإلكتروني
+              </label>
+              <div className="od-auth-input-wrap">
+                <span className="od-auth-input-icon" aria-hidden="true">
+                  <FaEnvelope />
+                </span>
+                <input
+                  id="od-login-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@university.edu"
+                  className="od-auth-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={loading}
+                  required
+                />
               </div>
             </div>
-          </Col>
-          <Col lg={5} md={12} className="od-login-form-panel">
-            <Card className="od-login-card">
-              <Card.Body>
-                <div className="od-login-mobile-logo d-lg-none"><FaGraduationCap /></div>
-                <div className="od-login-heading">
-                  <h2>مرحباً بك</h2>
-                  <p>سجّل الدخول للوصول إلى حسابك الأكاديمي</p>
-                </div>
-                {error && <div className="alert alert-danger" role="alert">{error}</div>}
-                <Form onSubmit={handleSubmit}>
-                  <Form.Group controlId="formEmail" className="mb-3">
-                    <Form.Label>البريد الإلكتروني</Form.Label>
-                    <div className="od-input-with-icon">
-                      <FaEnvelope />
-                      <Form.Control
-                        type="email"
-                        placeholder="name@university.edu"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                        dir="ltr"
-                      />
-                    </div>
-                  </Form.Group>
 
-                  <Form.Group controlId="formPassword" className="mb-4">
-                    <Form.Label>كلمة المرور</Form.Label>
-                    <div className="od-input-with-icon">
-                      <FaLock />
-                      <Form.Control
-                        type="password"
-                        placeholder="أدخل كلمة المرور"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                        dir="ltr"
-                      />
-                    </div>
-                  </Form.Group>
+            <div className="od-auth-field">
+              <label htmlFor="od-login-password" className="od-auth-label">
+                كلمة المرور
+              </label>
+              <div className="od-auth-input-wrap">
+                <span className="od-auth-input-icon" aria-hidden="true">
+                  <FaLock />
+                </span>
+                <input
+                  id="od-login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="أدخل كلمة المرور"
+                  className="od-auth-input od-auth-input-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={loading}
+                  required
+                />
+                <button
+                  type="button"
+                  className="od-auth-eye-btn"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                  title={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                  disabled={loading}
+                >
+                  {showPassword ? <FaEyeSlash /> : <FaEye />}
+                </button>
+              </div>
+            </div>
 
-                  <Button variant="primary" type="submit" className="w-100 od-login-button" disabled={loading}>
-                    {loading ? 'جارٍ تسجيل الدخول...' : 'تسجيل الدخول'}
-                  </Button>
-                </Form>
-                {demoModeEnabled && (
-                  <section className="od-demo-sandbox" aria-label="حسابات العرض التجريبي">
-                    <div className="od-demo-warning">
-                      حسابات العرض التجريبية مخصصة لبيئة العرض فقط، وليست حسابات تسجيل عام.
-                    </div>
-                    <div className="od-demo-grid">
-                      {demoAccounts.map((account) => (
-                        <button
-                          type="button"
-                          className="od-demo-account"
-                          key={account.role}
-                          onClick={() => {
-                            setEmail(account.email);
-                            setPassword(account.password);
-                            setError('');
-                          }}
-                        >
-                          <account.icon />
-                          <span>{account.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                )}
-              </Card.Body>
-            </Card>
-          </Col>
-        </Row>
-      </Container>
+            <button
+              type="submit"
+              className="od-auth-submit"
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <span className="od-auth-spinner" aria-hidden="true" />
+                  <span>جارٍ تسجيل الدخول...</span>
+                </>
+              ) : (
+                <>
+                  <FaSignInAlt aria-hidden="true" />
+                  <span>تسجيل الدخول</span>
+                </>
+              )}
+            </button>
+          </form>
+
+          {demoModeEnabled && (
+            <section className="od-auth-demo" aria-label="حسابات العرض التجريبية">
+              <div className="od-auth-demo-warning">
+                حسابات العرض التجريبية مخصصة لبناء العرض فقط وليست حسابات تسجيل عام
+              </div>
+              <div className="od-auth-demo-grid">
+                {demoAccounts.map((account) => {
+                  const Icon = account.icon;
+                  return (
+                    <button
+                      key={account.role}
+                      type="button"
+                      className="od-auth-demo-btn"
+                      onClick={() => handleDemoFill(account)}
+                      disabled={loading}
+                    >
+                      <Icon aria-hidden="true" />
+                      <span>{account.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Left Column (RTL): Visual Brand Panel */}
+        <aside className="od-auth-visual-panel" aria-label="الهوية الجامعية OD-university">
+          <img
+            src={`${process.env.PUBLIC_URL || ''}/login-bg.png`}
+            alt="حرم OD-university الجامعي"
+            className="od-auth-visual-img"
+          />
+          <div className="od-auth-visual-overlay" aria-hidden="true" />
+          <div className="od-auth-visual-content">
+            <div className="od-auth-brand-icon" aria-hidden="true">
+              <FaGraduationCap />
+            </div>
+            <h2 className="od-auth-brand-title">OD-university</h2>
+            <p className="od-auth-brand-subtitle">نظام الإدارة الأكاديمية</p>
+            <div className="od-auth-brand-divider-wrap">
+              <span className="od-auth-divider-line" aria-hidden="true" />
+              <span className="od-auth-brand-tagline">معاً نحو تعليم متميز</span>
+              <span className="od-auth-divider-line" aria-hidden="true" />
+            </div>
+          </div>
+        </aside>
+      </section>
     </main>
   );
 }
