@@ -69,6 +69,7 @@ function StudentDashboard() {
 
   return (
     <AppShell
+      userRole="student"
       title={pageMeta[activeComponent][0]}
       description={pageMeta[activeComponent][1]}
       roleLabel="طالب"

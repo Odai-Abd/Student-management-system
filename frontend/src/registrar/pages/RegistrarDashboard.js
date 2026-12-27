@@ -33,6 +33,7 @@ function RegistrarDashboard() {
 
   return (
     <AppShell
+      userRole="registrar"
       title={title}
       description={description}
       roleLabel="مسؤول القبول والتسجيل"

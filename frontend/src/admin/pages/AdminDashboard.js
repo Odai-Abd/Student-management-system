@@ -149,6 +149,7 @@ function AdminDashboard() {
 
   return (
     <AppShell
+      userRole="admin"
       title={pageMeta[activeComponent][0]}
       description={pageMeta[activeComponent][1]}
       roleLabel="مدير النظام"

@@ -312,6 +312,7 @@ function InstructorDashboard() {
 
   return (
     <AppShell
+      userRole="instructor"
       title={pageMeta[activeKey][0]}
       description={pageMeta[activeKey][1]}
       roleLabel="مدرّس"

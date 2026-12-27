@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { FaBars, FaChevronDown, FaGraduationCap, FaSignOutAlt, FaTimes } from "react-icons/fa";
 import "./AppShell.css";
+import AgentChatPanel from "./AgentChat/AgentChatPanel";
 
 function AppShell({
+  userRole,
   title,
   description,
   roleLabel,
@@ -137,6 +139,7 @@ function AppShell({
         </header>
         <div className="od-content">{children}</div>
       </main>
+      <AgentChatPanel role={userRole} />
     </div>
   );
 }
