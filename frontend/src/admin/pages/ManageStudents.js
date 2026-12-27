@@ -9,6 +9,7 @@ import {
   Spinner,
   Modal,
   Table,
+  Pagination,
 } from "react-bootstrap";
 import { FaEdit, FaPlus, FaSearch, FaTrash, FaSave, FaTimes, FaCheckCircle, FaExclamationCircle } from "react-icons/fa";
 import api from "../../api";
@@ -16,6 +17,7 @@ import api from "../../api";
 function ManageStudents() {
   const [students, setStudents] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [showModal, setShowModal] = useState(false);
@@ -156,6 +158,9 @@ function ManageStudents() {
       .toLowerCase()
       .includes(searchTerm.toLowerCase())
   );
+  const totalPages = Math.ceil(filteredStudents.length / 20);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const paginatedStudents = filteredStudents.slice((currentPage - 1) * 20, currentPage * 20);
 
   const isActive = (status) =>
     String(status || "").trim().toLowerCase() === "نشط" ||
@@ -174,7 +179,10 @@ function ManageStudents() {
                   type="search"
                   placeholder="بحث عن طالب..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setPage(1);
+                  }}
                   aria-label="بحث عن طالب"
                 />
               </div>
@@ -205,7 +213,7 @@ function ManageStudents() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredStudents.map((student) => (
+                      {paginatedStudents.map((student) => (
                         <tr key={student.id}>
                           <td><strong className="od-table-name">{student.full_name}</strong></td>
                           <td>
@@ -232,6 +240,29 @@ function ManageStudents() {
                 </div>
               ) : (
                 <p className="text-center text-muted">لا يوجد طلاب متاحين</p>
+              )}
+              {!loading && filteredStudents.length > 0 && (
+                <div className="d-flex justify-content-between align-items-center gap-3 flex-wrap p-3" dir="rtl">
+                  <small className="text-muted">
+                    عرض {Math.min((currentPage - 1) * 20 + 1, filteredStudents.length)}–
+                    {Math.min(currentPage * 20, filteredStudents.length)} من {filteredStudents.length} طالب
+                  </small>
+                  <Pagination className="mb-0" aria-label="صفحات الطلاب">
+                    <Pagination.Prev
+                      disabled={currentPage <= 1}
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                    >
+                      السابق
+                    </Pagination.Prev>
+                    <Pagination.Item active>{currentPage} / {Math.max(totalPages, 1)}</Pagination.Item>
+                    <Pagination.Next
+                      disabled={currentPage >= totalPages}
+                      onClick={() => setPage((current) => current + 1)}
+                    >
+                      التالي
+                    </Pagination.Next>
+                  </Pagination>
+                </div>
               )}
             </Card.Body>
           </Card>

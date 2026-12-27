@@ -41,6 +41,36 @@ router.get(
   }
 );
 
+router.get(
+  "/sections/:sectionId/history",
+  authenticate,
+  requireRole("admin", "instructor"),
+  async (req, res) => {
+    try {
+      const section = await getOwnedSection(req.params.sectionId, req.user);
+      if (!section) {
+        return res.status(403).json({ message: "Section is not assigned to this instructor" });
+      }
+
+      const result = await pool.query(
+        `SELECT ar.id, ar.session_id, ar.student_id, ar.status, ar.note,
+                ats.session_date, ats.topic, u.full_name, st.student_number
+         FROM attendance_records ar
+         JOIN attendance_sessions ats ON ats.id = ar.session_id
+         JOIN students st ON st.id = ar.student_id
+         JOIN users u ON u.id = st.user_id
+         WHERE ats.section_id = $1
+         ORDER BY ats.session_date DESC, u.full_name`,
+        [req.params.sectionId]
+      );
+      return res.json(result.rows);
+    } catch (error) {
+      console.error("Unable to retrieve attendance history:", error);
+      return res.status(500).json({ message: "تعذر تحميل سجل الحضور والغياب" });
+    }
+  }
+);
+
 router.post(
   "/sections/:sectionId/sessions",
   authenticate,
@@ -167,7 +197,7 @@ router.post(
                          updated_by = EXCLUDED.updated_by,
                          updated_at = NOW()
            RETURNING *`,
-          [session.id, record.student_id, status, record.note || null, req.user.id]
+          [session.id, record.student_id, status, record.note || record.notes || null, req.user.id]
         );
         saved.push(result.rows[0]);
       }
@@ -179,6 +209,77 @@ router.post(
       return res.status(500).json({ message: "Unable to save attendance records" });
     } finally {
       client.release();
+    }
+  }
+);
+
+router.put(
+  "/records/:recordId",
+  authenticate,
+  requireRole("admin", "instructor"),
+  async (req, res) => {
+    const status = String(req.body.status || "").toLowerCase();
+    if (!["present", "absent", "excused"].includes(status)) {
+      return res.status(400).json({ message: "حالة الحضور المحددة غير صالحة" });
+    }
+
+    try {
+      const recordResult = await pool.query(
+        `SELECT ar.id, ats.section_id
+         FROM attendance_records ar
+         JOIN attendance_sessions ats ON ats.id = ar.session_id
+         WHERE ar.id = $1`,
+        [req.params.recordId]
+      );
+      if (!recordResult.rows.length) {
+        return res.status(404).json({ message: "سجل الحضور غير موجود" });
+      }
+      const section = await getOwnedSection(recordResult.rows[0].section_id, req.user);
+      if (!section) {
+        return res.status(403).json({ message: "لا تملك صلاحية تعديل هذا السجل" });
+      }
+
+      const updated = await pool.query(
+        `UPDATE attendance_records
+         SET status = $1, note = $2, updated_by = $3, updated_at = NOW()
+         WHERE id = $4
+         RETURNING id, session_id, student_id, status, note, updated_at`,
+        [status, req.body.note || req.body.notes || null, req.user.id, req.params.recordId]
+      );
+      return res.json(updated.rows[0]);
+    } catch (error) {
+      console.error("Unable to update attendance record:", error);
+      return res.status(500).json({ message: "تعذر تعديل سجل الحضور" });
+    }
+  }
+);
+
+router.delete(
+  "/records/:recordId",
+  authenticate,
+  requireRole("admin", "instructor"),
+  async (req, res) => {
+    try {
+      const recordResult = await pool.query(
+        `SELECT ar.id, ats.section_id
+         FROM attendance_records ar
+         JOIN attendance_sessions ats ON ats.id = ar.session_id
+         WHERE ar.id = $1`,
+        [req.params.recordId]
+      );
+      if (!recordResult.rows.length) {
+        return res.status(404).json({ message: "سجل الحضور غير موجود" });
+      }
+      const section = await getOwnedSection(recordResult.rows[0].section_id, req.user);
+      if (!section) {
+        return res.status(403).json({ message: "لا تملك صلاحية حذف هذا السجل" });
+      }
+
+      await pool.query("DELETE FROM attendance_records WHERE id = $1", [req.params.recordId]);
+      return res.json({ message: "تم حذف سجل الحضور" });
+    } catch (error) {
+      console.error("Unable to delete attendance record:", error);
+      return res.status(500).json({ message: "تعذر حذف سجل الحضور" });
     }
   }
 );

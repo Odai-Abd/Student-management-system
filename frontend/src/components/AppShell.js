@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { FaBars, FaGraduationCap, FaSignOutAlt, FaTimes } from "react-icons/fa";
+import React, { useEffect, useState } from "react";
+import { FaBars, FaChevronDown, FaGraduationCap, FaSignOutAlt, FaTimes } from "react-icons/fa";
 import "./AppShell.css";
 
 function AppShell({
@@ -14,6 +14,20 @@ function AppShell({
   children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [expandedItems, setExpandedItems] = useState({});
+
+  useEffect(() => {
+    const activeParent = navGroups
+      .flatMap((group) => group.items)
+      .find((item) => item.children?.some((child) => child.key === activeKey));
+    if (activeParent) {
+      setExpandedItems((current) => (
+        current[activeParent.key]
+          ? current
+          : { ...current, [activeParent.key]: true }
+      ));
+    }
+  }, [activeKey, navGroups]);
 
   const initials = String(userName || roleLabel || "OD")
     .split(/\s+/)
@@ -26,6 +40,10 @@ function AppShell({
   const navigate = (key) => {
     onNavigate(key);
     setMobileOpen(false);
+  };
+
+  const toggleItem = (key) => {
+    setExpandedItems((current) => ({ ...current, [key]: !current[key] }));
   };
 
   return (
@@ -46,17 +64,43 @@ function AppShell({
           {navGroups.map((group) => (
             <div className="od-nav-group" key={group.label}>
               <div className="od-nav-label">{group.label}</div>
-              {group.items.map((item) => (
-                <button
-                  type="button"
-                  key={item.key}
-                  className={`od-nav-item ${activeKey === item.key ? "active" : ""}`}
-                  onClick={() => navigate(item.key)}
-                >
-                  {item.icon && <item.icon className="od-nav-icon" />}
-                  <span>{item.label}</span>
-                </button>
-              ))}
+              {group.items.map((item) => {
+                const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+                const isExpanded = Boolean(expandedItems[item.key]);
+                const hasActiveChild = hasChildren && item.children.some((child) => child.key === activeKey);
+                return (
+                  <React.Fragment key={item.key}>
+                    <button
+                      type="button"
+                      className={`od-nav-item ${activeKey === item.key || hasActiveChild ? "active" : ""}`}
+                      onClick={() => hasChildren ? toggleItem(item.key) : navigate(item.key)}
+                      aria-expanded={hasChildren ? isExpanded : undefined}
+                      aria-controls={hasChildren ? `od-submenu-${item.key}` : undefined}
+                    >
+                      {item.icon && <item.icon className="od-nav-icon" />}
+                      <span>{item.label}</span>
+                      {hasChildren && (
+                        <FaChevronDown className={`od-nav-chevron ${isExpanded ? "is-expanded" : ""}`} />
+                      )}
+                    </button>
+                    {hasChildren && isExpanded && (
+                      <div className="od-nav-submenu" id={`od-submenu-${item.key}`}>
+                        {item.children.map((child) => (
+                          <button
+                            type="button"
+                            key={child.key}
+                            className={`od-nav-subitem ${activeKey === child.key ? "active" : ""}`}
+                            onClick={() => navigate(child.key)}
+                          >
+                            {child.icon && <child.icon className="od-nav-icon" />}
+                            <span>{child.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </div>
           ))}
         </nav>

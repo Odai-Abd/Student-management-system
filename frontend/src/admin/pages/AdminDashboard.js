@@ -5,19 +5,21 @@ import {
   FaBook,
   FaChartBar,
   FaUserGraduate,
-  FaUserPlus,
   FaUsersCog,
-  FaHome
+  FaHome,
+  FaUserShield,
+  FaChalkboardTeacher,
+  FaUserCog
 } from 'react-icons/fa';
 import ManageStudents from './ManageStudents';
 import AdminProfile from './AdminProfile';
 import ManageCourses from './ManageCourses';
 import ManageGrades from './ManageGrades';
 import AddStudentCourses from './Add-student-courses';
-import AddAdmin from './AddAdmin';
 import Cookies from 'js-cookie';
 import api from '../../api';
 import AcademicManagement from './AcademicManagement';
+import ManageRoleUsers from './ManageRoleUsers';
 import AppShell from '../../components/AppShell';
 
 function AdminDashboard() {
@@ -52,16 +54,28 @@ function AdminDashboard() {
         return <AdminProfile />;
       case 'students':
         return <ManageStudents />;
+      case 'admins':
+        return <ManageRoleUsers role="admin" />;
+      case 'instructors':
+        return <ManageRoleUsers role="instructor" />;
+      case 'registrars':
+        return <ManageRoleUsers role="registrar" />;
       case 'courses':
         return <ManageCourses />;
       case 'grades':
         return <ManageGrades />;
       case 'student-courses':
         return <AddStudentCourses />;
-      case 'add-admin':
-        return <AddAdmin />;
-      case 'academic':
-        return <AcademicManagement />;
+      case 'academic-departments':
+        return <AcademicManagement key={activeComponent} initialResource="departments" allowedResources={['departments']} />;
+      case 'academic-majors':
+        return <AcademicManagement key={activeComponent} initialResource="majors" allowedResources={['majors']} />;
+      case 'academic-sections':
+        return <AcademicManagement key={activeComponent} initialResource="sections" allowedResources={['sections']} />;
+      case 'academic-terms':
+        return <AcademicManagement key={activeComponent} initialResource="terms" allowedResources={['terms']} />;
+      case 'academic-prerequisites':
+        return <AcademicManagement key={activeComponent} initialResource="course_prerequisites" allowedResources={['course_prerequisites']} />;
       default:
         return <AdminProfile />;
     }
@@ -69,32 +83,68 @@ function AdminDashboard() {
 
   const navGroups = [
     {
-      label: 'القائمة الرئيسية',
+      label: 'الصفحة الرئيسية',
       items: [
-        { key: 'profile', label: 'معلومات الأدمن', icon: FaHome },
-        { key: 'students', label: 'إدارة الطلاب', icon: FaUserGraduate },
-        { key: 'courses', label: 'إدارة المواد', icon: FaBook },
-        { key: 'grades', label: 'إدارة العلامات', icon: FaChartBar }
+        { key: 'profile', label: 'معلومات الأدمن', icon: FaHome }
       ]
     },
     {
-      label: 'الإعدادات والهيكل',
+      label: 'إدارة الحسابات',
       items: [
-        { key: 'student-courses', label: 'إضافة مواد للطالب', icon: FaBuilding },
-        { key: 'add-admin', label: 'إضافة مستخدم', icon: FaUserPlus },
-        { key: 'academic', label: 'الأقسام والتخصصات والفصول والشعب', icon: FaUsersCog }
+        {
+          key: 'user-management',
+          label: 'إدارة المستخدمين',
+          icon: FaUsersCog,
+          children: [
+            { key: 'admins', label: 'إدارة الأدمن', icon: FaUserShield },
+            { key: 'instructors', label: 'إدارة المدرّسين', icon: FaChalkboardTeacher },
+            { key: 'students', label: 'إدارة الطلاب', icon: FaUserGraduate },
+            { key: 'registrars', label: 'إدارة القبول والتسجيل', icon: FaUserCog }
+          ]
+        }
+      ]
+    },
+    {
+      label: 'الهيكل الأكاديمي',
+      items: [
+        {
+          key: 'academic-management',
+          label: 'الأقسام والتخصصات والفصول والشُعب',
+          icon: FaBuilding,
+          children: [
+            { key: 'academic-departments', label: 'الأقسام' },
+            { key: 'academic-majors', label: 'التخصصات' },
+            { key: 'academic-sections', label: 'الشُعب' },
+            { key: 'academic-terms', label: 'الفصول الدراسية' },
+            { key: 'academic-prerequisites', label: 'المتطلبات السابقة' }
+          ]
+        },
+        { key: 'student-courses', label: 'إضافة مواد للطالب', icon: FaBook }
+      ]
+    },
+    {
+      label: 'إدارة المواد والنتائج',
+      items: [
+        { key: 'courses', label: 'إدارة المواد', icon: FaBook },
+        { key: 'grades', label: 'إدارة العلامات', icon: FaChartBar }
       ]
     }
   ];
 
   const pageMeta = {
     profile: ['معلومات الأدمن', 'إدارة بيانات حساب المسؤول'],
+    admins: ['إدارة الأدمن', 'إضافة حسابات الأدمن والبحث عنها وتعديلها'],
+    instructors: ['إدارة المدرّسين', 'إضافة حسابات المدرّسين والبحث عنها وتعديلها'],
     students: ['إدارة الطلاب', 'بحث وإضافة وتعديل بيانات الطلاب'],
+    registrars: ['إدارة القبول والتسجيل', 'إضافة حسابات موظفي القبول والتسجيل والبحث عنها وتعديلها'],
     courses: ['إدارة المواد', 'إدارة المواد الدراسية وبرامجها'],
     grades: ['إدارة العلامات', 'متابعة وتعديل درجات الطلاب'],
     'student-courses': ['تسجيل المواد', 'ربط الطلاب بموادهم الدراسية'],
-    'add-admin': ['إضافة مستخدم', 'إنشاء حساب أدمن أو موظف قبول وتسجيل أو مدرس أو طالب'],
-    academic: ['الهيكل الأكاديمي', 'الأقسام والتخصصات والفصول والشعب']
+    'academic-departments': ['إدارة الأقسام', 'إضافة الأقسام الأكاديمية ومراجعتها'],
+    'academic-majors': ['إدارة التخصصات', 'إضافة التخصصات وربطها بالأقسام'],
+    'academic-sections': ['إدارة الشُعب', 'إضافة الشُعب ومراجعة مواعيدها'],
+    'academic-terms': ['إدارة الفصول الدراسية', 'إضافة الفصول الدراسية ومراجعة تواريخها'],
+    'academic-prerequisites': ['إدارة المتطلبات السابقة', 'ربط المواد بمتطلباتها السابقة']
   };
 
   return (

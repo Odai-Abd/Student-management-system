@@ -90,7 +90,8 @@ CREATE TABLE IF NOT EXISTS enrollments (
     term_id UUID NOT NULL REFERENCES terms(id) ON DELETE RESTRICT,
     status VARCHAR(20) NOT NULL CHECK (status IN ('enrolled', 'dropped', 'completed', 'failed')),
     enrolled_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (student_id, section_id)
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    deleted_at TIMESTAMPTZ
 );
 
 CREATE TABLE IF NOT EXISTS grades (
@@ -155,6 +156,9 @@ CREATE INDEX IF NOT EXISTS idx_sections_instructor_id ON sections(instructor_id)
 CREATE INDEX IF NOT EXISTS idx_enrollments_student_id ON enrollments(student_id);
 CREATE INDEX IF NOT EXISTS idx_enrollments_section_id ON enrollments(section_id);
 CREATE INDEX IF NOT EXISTS idx_enrollments_term_id ON enrollments(term_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_enrollments_one_active_section_per_student
+    ON enrollments(student_id, section_id)
+    WHERE status = 'enrolled' AND is_active = true AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_grades_enrollment_id ON grades(enrollment_id);
 CREATE INDEX IF NOT EXISTS idx_grades_updated_by ON grades(updated_by);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_user_id ON audit_logs(actor_user_id);

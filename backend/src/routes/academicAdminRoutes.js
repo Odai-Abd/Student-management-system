@@ -1,6 +1,7 @@
 const express = require("express");
 const { pool } = require("../config/db");
 const { authenticate, requireRole } = require("../middleware/middleware");
+const { formatDays } = require("../utils/scheduleDays");
 
 const router = express.Router();
 router.use(authenticate, requireRole("admin", "registrar"));
@@ -39,11 +40,16 @@ const crud = (table, fields, createFields) => {
            ${includeArchived ? "" : "WHERE sec.is_active = true AND sec.deleted_at IS NULL"}
            ORDER BY t.start_date DESC, c.code, sec.section_number`
         );
-        return res.json(result.rows);
+        return res.json(result.rows.map(section => ({
+          ...section,
+          days: formatDays(section.days)
+        })));
       }
       const whereClause = includeArchived
         ? ""
-        : " WHERE is_active = true AND deleted_at IS NULL";
+        : table === "terms"
+          ? " WHERE deleted_at IS NULL"
+          : " WHERE is_active = true AND deleted_at IS NULL";
       const result = await pool.query(`SELECT * FROM ${table}${whereClause} ORDER BY id`);
       return res.json(result.rows);
     } catch (error) {

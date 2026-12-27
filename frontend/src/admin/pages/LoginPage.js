@@ -31,29 +31,29 @@ const demoAccounts = [
   {
     role: 'admin',
     label: 'مدير النظام',
-    email: 'lina.haddad@university.edu',
-    password: 'Admin123!',
+    email: 'admin@od-university.edu',
+    password: '12345678',
     icon: FaUserShield
   },
   {
     role: 'registrar',
     label: 'مسؤول التسجيل',
-    email: 'registrar@university.edu',
-    password: 'Registrar123!',
+    email: 'registrar@od-university.edu',
+    password: '12345678',
     icon: FaUserCog
   },
   {
     role: 'instructor',
     label: 'مدرّس',
-    email: 'omar.khalil@university.edu',
-    password: 'Instructor123!',
+    email: 'instructor@od-university.edu',
+    password: '12345678',
     icon: FaChalkboardTeacher
   },
   {
     role: 'student',
     label: 'طالب',
-    email: 'yazan.nasser@university.edu',
-    password: 'Student123!',
+    email: 'student@od-university.edu',
+    password: '12345678',
     icon: FaUserGraduate
   }
 ];
@@ -123,7 +123,9 @@ function LoginPage() {
       })
       .catch((error) => {
         if (error.response?.status === 400 || error.response?.status === 403) {
-          setError(error.response?.data?.message || 'البريد الإلكتروني أو كلمة المرور غير صحيحة');
+          const responseMessage = error.response?.data?.message;
+          const arabicMessage = responseMessage && /[\u0600-\u06FF]/.test(responseMessage);
+          setError(arabicMessage ? responseMessage : 'البريد الإلكتروني أو كلمة المرور غير صحيحة');
         } else {
           setError('تعذر الاتصال بالخادم');
         }

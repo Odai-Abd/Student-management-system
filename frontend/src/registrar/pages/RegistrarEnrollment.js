@@ -121,6 +121,7 @@ function RegistrarEnrollment() {
                   {section.course_code} - {section.course_name}
                   {" | "}شعبة {section.section_number}
                   {" | "}{section.term_name}
+                  {" | "}{section.days || "الأيام غير محددة"}
                   {" | "}{section.instructor_name || "بدون مدرس"}
                   {" | "}{section.enrolled_count || 0} / {section.capacity}
                   {Number(section.enrolled_count) >= Number(section.capacity) ? " - مكتملة" : ""}
@@ -144,6 +145,7 @@ function RegistrarEnrollment() {
                     <th>الرمز</th>
                     <th>الشعبة</th>
                     <th>الفصل</th>
+                    <th>الأيام</th>
                     <th>المدرّس</th>
                     <th>الوقت</th>
                     <th>القاعة</th>
@@ -157,6 +159,7 @@ function RegistrarEnrollment() {
                       <td>{registration.course_code}</td>
                       <td>{registration.section_number}</td>
                       <td>{registration.term_name}</td>
+                      <td>{registration.days || "غير محدد"}</td>
                       <td>{registration.instructor_name || "بدون مدرس"}</td>
                       <td>{formatTime(registration.start_time)} - {formatTime(registration.end_time)}</td>
                       <td>{registration.room || "-"}</td>

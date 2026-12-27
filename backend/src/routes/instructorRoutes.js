@@ -14,8 +14,11 @@ const calculateGrade = (midterm, final) => {
 
 router.get("/sections", async (req, res) => {
   try {
-    let query = `
+    const query = `
       SELECT sec.id, sec.section_number, sec.days, sec.start_time, sec.end_time, sec.room,
+             sec.capacity,
+             (SELECT count(*)::int FROM enrollments e
+              WHERE e.section_id = sec.id AND e.status = 'enrolled') AS enrolled_count,
              c.code AS course_code, c.name AS course_name, t.name AS term_name,
              i.id AS instructor_id
       FROM sections sec
@@ -46,14 +49,22 @@ router.get("/sections/:sectionId/students", async (req, res) => {
 
     const result = await pool.query(
       `SELECT s.id AS student_id, s.student_number, u.full_name, u.email,
+              m.name AS major_name,
               e.id AS enrollment_id, e.status,
+              (SELECT count(*)::int
+               FROM attendance_records ar
+               JOIN attendance_sessions ats ON ats.id = ar.session_id
+               WHERE ats.section_id = e.section_id
+                 AND ar.student_id = s.id
+                 AND ar.status IN ('absent', 'excused')) AS absences,
               g.id AS grade_id, g.midterm, g.final, g.total,
               g.letter_grade, g.grade_points, g.status AS grade_status
        FROM enrollments e
        JOIN students s ON s.id = e.student_id
        JOIN users u ON u.id = s.user_id
+       JOIN majors m ON m.id = s.major_id
        LEFT JOIN grades g ON g.enrollment_id = e.id
-       WHERE e.section_id = $1
+       WHERE e.section_id = $1 AND e.status IN ('enrolled', 'completed')
        ORDER BY u.full_name`,
       [req.params.sectionId]
     );

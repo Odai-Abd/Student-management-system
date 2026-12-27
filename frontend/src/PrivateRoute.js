@@ -42,18 +42,12 @@ const PrivateRoute = ({ element: Element, requiredRole, ...rest }) => {
         }
         setLoading(false);
       })
-      .catch((error) => {
+      .catch(() => {
         if (!active) return;
         Cookies.remove('role', { path: '/' });
         Cookies.remove('student_id', { path: '/' });
         window.localStorage.removeItem('auth_token');
         setRole(null);
-        console.log('[PrivateRoute] session rejected', {
-          status: error.response?.status,
-          timeout: error.code === 'ECONNABORTED',
-          requiredRole: normalizedRequiredRole,
-          pathname: window.location.pathname
-        });
         setLoading(false);
       })
       .finally(() => {
@@ -65,19 +59,12 @@ const PrivateRoute = ({ element: Element, requiredRole, ...rest }) => {
     };
   }, [normalizedRequiredRole]);
 
-  console.log('[PrivateRoute]', {
-    loading,
-    role,
-    requiredRole: normalizedRequiredRole,
-    pathname: window.location.pathname
-  });
-
   if (loading) {
     return <div className="od-loading" role="status" aria-label="جارٍ التحقق من الجلسة"><div className="spinner-border text-primary" /></div>;
   }
 
   if (!role) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/login" replace />;
   }
 
   if (normalizedRequiredRole && normalizedRequiredRole !== role) {

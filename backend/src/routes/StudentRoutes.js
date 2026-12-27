@@ -1,6 +1,7 @@
 const express = require("express");
 const { pool } = require("../config/db");
 const { authenticate, requireRole } = require("../middleware/middleware");
+const { formatDays } = require("../utils/scheduleDays");
 
 const router = express.Router();
 
@@ -22,7 +23,7 @@ const studentOwnsProfile = async (req, res, next) => {
       "SELECT id FROM students WHERE user_id = $1",
       [req.user.id]
     );
-    if (result.rows.length === 0 || result.rows[0].id !== req.params.id) {
+    if (result.rows.length === 0 || String(result.rows[0].id) !== String(req.params.id)) {
       return res.status(403).json({ message: "Cannot access another student's data" });
     }
     return next();
@@ -30,6 +31,22 @@ const studentOwnsProfile = async (req, res, next) => {
     return res.status(500).json({ message: "Database error" });
   }
 };
+
+const denyStudentSelfEnrollment = (_req, res) =>
+  res.status(403).json({ message: "التسجيل والسحب الذاتي غير متاحين؛ يرجى مراجعة شؤون القبول والتسجيل" });
+
+router.post(
+  "/sections/:sectionId/enroll",
+  authenticate,
+  requireRole("student"),
+  denyStudentSelfEnrollment
+);
+router.delete(
+  "/sections/:sectionId/enroll",
+  authenticate,
+  requireRole("student"),
+  denyStudentSelfEnrollment
+);
 
 router.get(
   "/profile/:id",
@@ -166,116 +183,6 @@ router.get(
         }
       );
 
-      router.post(
-        "/sections/:sectionId/enroll",
-        authenticate,
-        requireRole("student"),
-        async (req, res) => {
-          try {
-            const student = await getStudentByUser(req.user.id);
-            if (!student) return res.status(404).json({ message: "Student profile not found" });
-
-            const sectionResult = await pool.query(
-              `SELECT sec.*, c.code, c.name, t.id AS active_term_id
-               FROM sections sec
-               JOIN courses c ON c.id = sec.course_id
-               JOIN terms t ON t.id = sec.term_id
-               WHERE sec.id = $1 AND t.is_active = TRUE`,
-              [req.params.sectionId]
-            );
-            if (!sectionResult.rows.length) return res.status(404).json({ message: "Active section not found" });
-            const section = sectionResult.rows[0];
-
-            const capacityResult = await pool.query(
-              `SELECT COUNT(*)::int AS count
-               FROM enrollments
-               WHERE section_id = $1 AND status IN ('enrolled', 'completed')`,
-              [section.id]
-            );
-            if (capacityResult.rows[0].count >= section.capacity) {
-              return res.status(400).json({ message: "Section is full" });
-            }
-
-            const prerequisiteResult = await pool.query(
-              `SELECT p.id, p.code
-               FROM course_prerequisites cp
-               JOIN courses p ON p.id = cp.prerequisite_course_id
-               WHERE cp.course_id = $1`,
-              [section.course_id]
-            );
-            for (const prerequisite of prerequisiteResult.rows) {
-              const passed = await pool.query(
-                `SELECT 1
-                 FROM enrollments e
-                 JOIN sections sec ON sec.id = e.section_id
-                 JOIN grades g ON g.enrollment_id = e.id
-                 WHERE e.student_id = $1 AND sec.course_id = $2 AND g.status = 'pass'
-                 LIMIT 1`,
-                [student.id, prerequisite.id]
-              );
-              if (!passed.rows.length) {
-                return res.status(400).json({ message: `Prerequisite not met: ${prerequisite.code}` });
-              }
-            }
-
-            const conflictResult = await pool.query(
-              `SELECT sec.section_number, sec.days, sec.start_time, sec.end_time
-               FROM enrollments e
-               JOIN sections sec ON sec.id = e.section_id
-               WHERE e.student_id = $1 AND e.term_id = $2 AND e.status = 'enrolled'`,
-              [student.id, section.active_term_id]
-            );
-            for (const existing of conflictResult.rows) {
-              const sameDay = String(existing.days || "").split(/\s+/).some(day =>
-                String(section.days || "").split(/\s+/).includes(day)
-              );
-              const overlap = section.start_time < existing.end_time && section.end_time > existing.start_time;
-              if (sameDay && overlap) {
-                return res.status(400).json({ message: "Time conflict with another enrolled section" });
-              }
-            }
-
-            await pool.query(
-              `INSERT INTO enrollments (student_id, section_id, term_id, status)
-               VALUES ($1, $2, $3, 'enrolled')
-               ON CONFLICT (student_id, section_id) DO NOTHING`,
-              [student.id, section.id, section.active_term_id]
-            );
-            return res.status(201).json({ message: "Section enrollment successful" });
-          } catch (error) {
-            return res.status(400).json({ message: "Unable to enroll in section" });
-          }
-        }
-      );
-
-      router.delete(
-        "/sections/:sectionId/enroll",
-        authenticate,
-        requireRole("student"),
-        async (req, res) => {
-          try {
-            const student = await getStudentByUser(req.user.id);
-            if (!student) return res.status(404).json({ message: "Student profile not found" });
-            const result = await pool.query(
-              `UPDATE enrollments
-               SET is_active = false, deleted_at = NOW(), status = 'dropped'
-               WHERE student_id = $1
-                 AND section_id = $2
-                 AND status = 'enrolled'
-                 AND is_active = true
-                 AND deleted_at IS NULL
-               RETURNING id`,
-              [student.id, req.params.sectionId]
-            );
-            return result.rowCount
-              ? res.status(200).json({ message: "Section dropped successfully" })
-              : res.status(404).json({ message: "Active enrollment not found" });
-          } catch (error) {
-            return res.status(400).json({ message: "Unable to drop section" });
-          }
-        }
-      );
-
       router.get(
         "/me/gpa",
         authenticate,
@@ -371,18 +278,29 @@ router.get(
   async (req, res) => {
     try {
       const result = await pool.query(
-        `SELECT c.id, c.name, c.code, c.credits, d.name AS department
+        `SELECT e.id AS enrollment_id,
+                c.id, c.name, c.code, c.credits, d.name AS department,
+                sec.section_number, sec.days, sec.start_time, sec.end_time, sec.room,
+                t.name AS term_name, u.full_name AS instructor_name
          FROM enrollments e
          JOIN sections sec ON sec.id = e.section_id
          JOIN courses c ON c.id = sec.course_id
          JOIN departments d ON d.id = c.department_id
+         JOIN terms t ON t.id = e.term_id
+         LEFT JOIN instructors i ON i.id = sec.instructor_id
+         LEFT JOIN users u ON u.id = i.user_id
          WHERE e.student_id = $1
-         ORDER BY c.code`,
+           AND e.status = 'enrolled'
+           AND e.is_active = true
+           AND e.deleted_at IS NULL
+           AND t.is_active = true
+         ORDER BY c.code, sec.section_number`,
         [req.params.id]
       );
-      return result.rows.length
-        ? res.status(200).json(result.rows)
-        : res.status(404).json({ message: "No courses found for this student" });
+      return res.status(200).json(result.rows.map(course => ({
+        ...course,
+        days: formatDays(course.days)
+      })));
     } catch (error) {
       return res.status(400).json({ message: "Error fetching student courses" });
     }

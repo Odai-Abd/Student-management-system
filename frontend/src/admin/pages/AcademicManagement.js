@@ -7,6 +7,32 @@ const emptyMajor = { department_id: "", name: "", code: "", total_credits_requir
 const emptyTerm = { name: "", start_date: "", end_date: "", is_active: false };
 const emptySection = { course_id: "", term_id: "", instructor_id: "", section_number: "", days: "", start_time: "", end_time: "", room: "", capacity: "" };
 const emptyPrerequisite = { course_id: "", prerequisite_course_id: "" };
+const sectionWeekdays = [
+  { value: "1", label: "الأحد" },
+  { value: "2", label: "الاثنين" },
+  { value: "3", label: "الثلاثاء" },
+  { value: "4", label: "الأربعاء" },
+  { value: "5", label: "الخميس" },
+  { value: "6", label: "الجمعة" },
+  { value: "7", label: "السبت" }
+];
+const sectionDayCodes = Object.fromEntries(
+  sectionWeekdays.map(day => [day.label, day.value])
+);
+
+const getSectionDayCodes = (days) => {
+  const raw = String(days ?? "").trim();
+  if (!raw || raw === "غير محدد") return "";
+  if (/^[1-7](,[1-7])*$/.test(raw)) return raw;
+
+  const codes = raw
+    .split(/[,\u060C;؛/\\|\s-]+/)
+    .map(day => sectionDayCodes[day])
+    .filter(Boolean);
+  return [...new Set(codes)]
+    .sort((left, right) => Number(left) - Number(right))
+    .join(",");
+};
 
 const resourceLabels = {
   departments: "الأقسام",
@@ -101,9 +127,13 @@ function AcademicManagement({
   const [major, setMajor] = useState(emptyMajor);
   const [term, setTerm] = useState(emptyTerm);
   const [section, setSection] = useState(emptySection);
+  const [customDaySelection, setCustomDaySelection] = useState("");
   const [prerequisite, setPrerequisite] = useState(emptyPrerequisite);
   const [actionMessage, setActionMessage] = useState("");
   const [actionError, setActionError] = useState("");
+  const [editingTermId, setEditingTermId] = useState(null);
+  const [editedTerm, setEditedTerm] = useState(null);
+  const [editingSectionId, setEditingSectionId] = useState(null);
 
   const loadLookup = useCallback(async () => {
     const response = await api.get("/api/admin/academic/lookup");
@@ -140,6 +170,14 @@ function AcademicManagement({
         setActionError("رقم الشعبة مطلوب");
         return;
       }
+      if (!section.days) {
+        setActionError("يرجى اختيار أيام الدوام للشعبة");
+        return;
+      }
+      if (!section.start_time || !section.end_time) {
+        setActionError("يرجى تحديد وقت بداية المحاضرة ونهايتها");
+        return;
+      }
       if (!section.capacity || Number(section.capacity) <= 0) {
         setActionError("سعة الشعبة يجب أن تكون رقماً أكبر من صفر");
         return;
@@ -156,7 +194,12 @@ function AcademicManagement({
       active === "sections" ? section :
       prerequisite;
     try {
-      await api.post(`/api/admin/academic/${active}`, payload);
+      if (active === "sections" && editingSectionId) {
+        await api.put(`/api/admin/academic/sections/${editingSectionId}`, payload);
+        setActionMessage("تم تحديث الشعبة بنجاح");
+      } else {
+        await api.post(`/api/admin/academic/${active}`, payload);
+      }
     } catch (error) {
       setActionError(
         error.response?.data?.message ||
@@ -167,10 +210,77 @@ function AcademicManagement({
     if (active === "departments") setDepartment(emptyDepartment);
     if (active === "majors") setMajor(emptyMajor);
     if (active === "terms") setTerm(emptyTerm);
-    if (active === "sections") setSection(emptySection);
+    if (active === "sections") {
+      setSection(emptySection);
+      setCustomDaySelection("");
+      setEditingSectionId(null);
+    }
     if (active === "course_prerequisites") setPrerequisite(emptyPrerequisite);
     await loadLookup();
     await loadRows(active);
+  };
+
+  const startEditingSection = (row) => {
+    const days = getSectionDayCodes(row.days);
+    setSection({
+      course_id: row.course_id,
+      term_id: row.term_id,
+      term_name: row.term_name,
+      instructor_id: row.instructor_id || "",
+      instructor_name: row.instructor_name,
+      section_number: row.section_number,
+      days,
+      start_time: row.start_time ? String(row.start_time).slice(0, 5) : "",
+      end_time: row.end_time ? String(row.end_time).slice(0, 5) : "",
+      room: row.room || "",
+      capacity: String(row.capacity)
+    });
+    setCustomDaySelection(days === "1,3,5" || days === "2,4" ? "" : "custom");
+    setEditingSectionId(row.id);
+    setActionError("");
+    setActionMessage("");
+  };
+
+  const cancelEditingSection = () => {
+    setSection(emptySection);
+    setCustomDaySelection("");
+    setEditingSectionId(null);
+  };
+
+  const startEditingTerm = (row) => {
+    setEditingTermId(row.id);
+    setEditedTerm({
+      name: row.name,
+      start_date: String(row.start_date).slice(0, 10),
+      end_date: String(row.end_date).slice(0, 10),
+      is_active: Boolean(row.is_active)
+    });
+    setActionError("");
+    setActionMessage("");
+  };
+
+  const saveEditedTerm = async () => {
+    if (!editedTerm.name.trim() || !editedTerm.start_date || !editedTerm.end_date) {
+      setActionError("يرجى إدخال اسم الفصل وتاريخي البداية والنهاية");
+      return;
+    }
+    if (editedTerm.end_date < editedTerm.start_date) {
+      setActionError("تاريخ نهاية الفصل يجب أن يكون بعد تاريخ بدايته");
+      return;
+    }
+
+    try {
+      const response = await api.put(
+        `/api/admin/academic/terms/${editingTermId}`,
+        editedTerm
+      );
+      setActionMessage(response.data.message || "تم تحديث الفصل بنجاح");
+      setEditingTermId(null);
+      setEditedTerm(null);
+      await loadRows("terms");
+    } catch (error) {
+      setActionError(error.response?.data?.message || "تعذر تحديث الفصل");
+    }
   };
 
   const remove = async (row) => {
@@ -195,13 +305,15 @@ function AcademicManagement({
   return (
     <Container fluid>
       <Card className="shadow-sm">
-        <Card.Header className="d-flex gap-2 flex-wrap">
-          {resources.map((resource) => (
-            <Button key={resource} size="sm" variant={active === resource ? "primary" : "outline-primary"} onClick={() => setActive(resource)}>
-              {resourceLabels[resource]}
-            </Button>
-          ))}
-        </Card.Header>
+        {resources.length > 1 && (
+          <Card.Header className="d-flex gap-2 flex-wrap">
+            {resources.map((resource) => (
+              <Button key={resource} size="sm" variant={active === resource ? "primary" : "outline-primary"} onClick={() => setActive(resource)}>
+                {resourceLabels[resource]}
+              </Button>
+            ))}
+          </Card.Header>
+        )}
         <Card.Body>
           {(actionMessage || actionError) && (
             <div className={actionError ? "alert alert-danger" : "alert alert-success"} role="alert">
@@ -234,12 +346,104 @@ function AcademicManagement({
             {active === "sections" && (
               <Row className="g-2">
                 <Col><Form.Select value={section.course_id} onChange={e => setSection({ ...section, course_id: e.target.value })}><option value="">اختر المادة</option>{lookup.courses.map(c => <option key={c.id} value={c.id}>{c.code}</option>)}</Form.Select></Col>
-                <Col><Form.Select value={section.term_id} onChange={e => setSection({ ...section, term_id: e.target.value })}><option value="">اختر الفصل</option>{lookup.terms.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</Form.Select></Col>
-                <Col><Form.Select value={section.instructor_id} onChange={e => setSection({ ...section, instructor_id: e.target.value })}><option value="">اختر المدرّس</option>{lookup.instructors.map(i => <option key={i.id} value={i.id}>{i.full_name}</option>)}</Form.Select></Col>
+                <Col>
+                  <Form.Select value={section.term_id} onChange={e => setSection({ ...section, term_id: e.target.value })}>
+                    <option value="">اختر الفصل</option>
+                    {section.term_id && !lookup.terms.some(termOption => termOption.id === section.term_id) && (
+                      <option value={section.term_id}>{section.term_name || "فصل غير نشط"}</option>
+                    )}
+                    {lookup.terms.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </Form.Select>
+                </Col>
+                <Col>
+                  <Form.Select value={section.instructor_id} onChange={e => setSection({ ...section, instructor_id: e.target.value })}>
+                    <option value="">اختر المدرّس</option>
+                    {section.instructor_id && !lookup.instructors.some(instructor => instructor.id === section.instructor_id) && (
+                      <option value={section.instructor_id}>{section.instructor_name || "مدرّس غير نشط"}</option>
+                    )}
+                    {lookup.instructors.map(i => <option key={i.id} value={i.id}>{i.full_name}</option>)}
+                  </Form.Select>
+                </Col>
                 <Col><Form.Control placeholder="رقم الشعبة" value={section.section_number} onChange={e => setSection({ ...section, section_number: e.target.value })} /></Col>
-                <Col><Form.Control placeholder="الأيام" value={section.days} onChange={e => setSection({ ...section, days: e.target.value })} /></Col>
-                <Col><Form.Control type="time" value={section.start_time} onChange={e => setSection({ ...section, start_time: e.target.value })} /></Col>
-                <Col><Form.Control type="time" value={section.end_time} onChange={e => setSection({ ...section, end_time: e.target.value })} /></Col>
+                <Col xs={12}>
+                  <Form.Label>أيام الدوام</Form.Label>
+                  <div className="d-flex flex-wrap gap-2 mb-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={section.days === "1,3,5" ? "primary" : "outline-primary"}
+                      onClick={() => {
+                        setSection({ ...section, days: "1,3,5" });
+                        setCustomDaySelection("");
+                      }}
+                    >
+                      الأحد، الثلاثاء، الخميس
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={section.days === "2,4" ? "primary" : "outline-primary"}
+                      onClick={() => {
+                        setSection({ ...section, days: "2,4" });
+                        setCustomDaySelection("");
+                      }}
+                    >
+                      الاثنين، الأربعاء
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={customDaySelection === "custom" ? "secondary" : "outline-secondary"}
+                      onClick={() => {
+                        setSection({ ...section, days: "" });
+                        setCustomDaySelection("custom");
+                      }}
+                    >
+                      اختيار أيام أخرى
+                    </Button>
+                  </div>
+                  {customDaySelection === "custom" && (
+                    <div className="d-flex flex-wrap gap-3">
+                      {sectionWeekdays.map(day => {
+                        const selectedDays = section.days.split(",").filter(Boolean);
+                        return (
+                          <Form.Check
+                            key={day.value}
+                            inline
+                            type="checkbox"
+                            id={`section-day-${day.value}`}
+                            label={day.label}
+                            checked={selectedDays.includes(day.value)}
+                            onChange={event => {
+                              const nextDays = new Set(selectedDays);
+                              if (event.target.checked) nextDays.add(day.value);
+                              else nextDays.delete(day.value);
+                              setSection({
+                                ...section,
+                                days: sectionWeekdays
+                                  .map(item => item.value)
+                                  .filter(value => nextDays.has(value))
+                                  .join(",")
+                              });
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                </Col>
+                <Col>
+                  <Form.Group>
+                    <Form.Label htmlFor="section-start-time">وقت بداية المحاضرة</Form.Label>
+                    <Form.Control id="section-start-time" type="time" value={section.start_time} onChange={e => setSection({ ...section, start_time: e.target.value })} />
+                  </Form.Group>
+                </Col>
+                <Col>
+                  <Form.Group>
+                    <Form.Label htmlFor="section-end-time">وقت نهاية المحاضرة</Form.Label>
+                    <Form.Control id="section-end-time" type="time" value={section.end_time} onChange={e => setSection({ ...section, end_time: e.target.value })} />
+                  </Form.Group>
+                </Col>
                 <Col><Form.Control placeholder="القاعة" value={section.room} onChange={e => setSection({ ...section, room: e.target.value })} /></Col>
                 <Col><Form.Control type="number" placeholder="السعة" value={section.capacity} onChange={e => setSection({ ...section, capacity: e.target.value })} /></Col>
               </Row>
@@ -283,12 +487,86 @@ function AcademicManagement({
                 </Col>
               </Row>
             )}
-            <Button type="submit" className="mt-3" size="sm">إضافة</Button>
+            <Button type="submit" className="mt-3" size="sm">
+              {active === "sections" && editingSectionId ? "حفظ تعديل الشعبة" : "إضافة"}
+            </Button>
+            {active === "sections" && editingSectionId && (
+              <Button type="button" className="mt-3 ms-2" size="sm" variant="secondary" onClick={cancelEditingSection}>
+                إلغاء التعديل
+              </Button>
+            )}
           </Form>
 
           <Table responsive striped bordered className="mt-3">
             <thead><tr>{visibleTableKeys(rows[0]).map(key => <th key={key}>{columnLabels[key] || key}</th>)}<th>الإجراءات</th></tr></thead>
-            <tbody>{rows.map(row => <tr key={row.id || `${row.course_id}-${row.prerequisite_course_id}`}>{visibleTableKeys(row).map(key => <td key={key}>{formatValue(key, row[key])}</td>)}<td><Button size="sm" variant="warning" onClick={() => remove(row)}>أرشفة / تعطيل</Button></td></tr>)}</tbody>
+            <tbody>
+              {rows.map(row => {
+                const isEditingTerm = active === "terms" && editingTermId === row.id;
+                return (
+                  <tr key={row.id || `${row.course_id}-${row.prerequisite_course_id}`}>
+                    {visibleTableKeys(row).map(key => (
+                      <td key={key}>
+                        {isEditingTerm && editedTerm ? (
+                          key === "is_active" ? (
+                            <Form.Check
+                              label="نشط"
+                              checked={editedTerm.is_active}
+                              onChange={event => setEditedTerm({
+                                ...editedTerm,
+                                is_active: event.target.checked
+                              })}
+                            />
+                          ) : (
+                            <Form.Control
+                              type={key === "start_date" || key === "end_date" ? "date" : "text"}
+                              value={editedTerm[key] ?? ""}
+                              onChange={event => setEditedTerm({
+                                ...editedTerm,
+                                [key]: event.target.value
+                              })}
+                              aria-label={columnLabels[key] || key}
+                            />
+                          )
+                        ) : formatValue(key, row[key])}
+                      </td>
+                    ))}
+                    <td>
+                      {isEditingTerm ? (
+                        <div className="d-flex gap-2">
+                          <Button size="sm" onClick={saveEditedTerm}>حفظ التعديل</Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setEditingTermId(null);
+                              setEditedTerm(null);
+                            }}
+                          >
+                            إلغاء
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="d-flex gap-2">
+                          {active === "terms" && (
+                            <Button size="sm" variant="outline-primary" onClick={() => startEditingTerm(row)}>
+                              تعديل
+                            </Button>
+                          )}
+                          {active === "sections" && (
+                            <Button size="sm" variant="outline-primary" onClick={() => startEditingSection(row)}>
+                              تعديل
+                            </Button>
+                          )}
+                          <Button size="sm" variant="warning" onClick={() => remove(row)}>
+                            أرشفة / تعطيل
+                          </Button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
           </Table>
         </Card.Body>
       </Card>

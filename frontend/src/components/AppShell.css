@@ -95,6 +95,42 @@
   background: var(--primary);
 }
 .od-nav-icon { width: 18px; height: 18px; }
+.od-nav-chevron {
+  width: 12px;
+  height: 12px;
+  margin-inline-start: auto;
+  transition: transform 0.18s ease;
+}
+.od-nav-chevron.is-expanded { transform: rotate(180deg); }
+.od-nav-submenu {
+  margin: 2px 14px 7px 0;
+  padding-right: 10px;
+  border-right: 1px solid #e5e7eb;
+}
+.od-nav-subitem {
+  width: 100%;
+  min-height: 39px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  margin: 2px 0;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.18s ease;
+}
+.od-nav-subitem:hover,
+.od-nav-subitem.active {
+  background: var(--mint);
+  color: var(--primary);
+}
+.od-nav-subitem .od-nav-icon { width: 15px; height: 15px; }
 
 .od-logout {
   min-height: 44px;

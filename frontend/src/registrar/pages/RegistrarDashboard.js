@@ -23,9 +23,9 @@ function RegistrarDashboard() {
   const pages = {
     students: ["إدارة الطلاب", "إضافة وتعديل بيانات الطلاب", <ManageStudents />],
     courses: ["إدارة المواد", "المواد والأقسام الأكاديمية", <ManageCourses />],
-    terms: ["الفصول الدراسية", "تحديد وتفعيل الفصول", <AcademicManagement initialResource="terms" allowedResources={["terms"]} />],
-    prerequisites: ["المتطلبات السابقة", "ربط المواد بمتطلباتها السابقة", <AcademicManagement initialResource="course_prerequisites" allowedResources={["course_prerequisites"]} />],
-    sections: ["الشُعب", "إدارة شُعب المواد والفصول والمدرّسين", <AcademicManagement initialResource="sections" allowedResources={["sections"]} />],
+    terms: ["الفصول الدراسية", "تحديد وتفعيل الفصول", <AcademicManagement key={active} initialResource="terms" allowedResources={["terms"]} />],
+    prerequisites: ["المتطلبات السابقة", "ربط المواد بمتطلباتها السابقة", <AcademicManagement key={active} initialResource="course_prerequisites" allowedResources={["course_prerequisites"]} />],
+    sections: ["الشُعب", "إدارة شُعب المواد والفصول والمدرّسين", <AcademicManagement key={active} initialResource="sections" allowedResources={["sections"]} />],
     enrollment: ["التسجيل والسحب", "إدارة تسجيل الطلاب في الشُعب", <RegistrarEnrollment />]
   };
 

@@ -1,32 +1,65 @@
 import React, { useState, useEffect } from "react";
-import { Card, ListGroup, Container, Row, Col } from "react-bootstrap";
+import { Alert, Button, Card, ListGroup, Container, Row, Col } from "react-bootstrap";
 import api from "../../api";
 
 function StudentProfile() {
   const [studentInfo, setStudentInfo] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    api.get('/api/auth/me')
-      .then((response) => {
-        const id = response.data?.user?.id;
-        if (!id) return;
+    let active = true;
+    setLoading(true);
+    setError("");
 
-        api
-          .get(`/api/student/profile/${id}`)
-          .then((profileResponse) => {
-            setStudentInfo(profileResponse.data[0]);
-          })
-          .catch((error) => {
-            console.error("Error fetching student profile data", error);
-          });
-      })
-      .catch((error) => {
-        console.error("User is not logged in", error);
-      });
-  }, []);
+    const loadProfile = async () => {
+      try {
+        const sessionResponse = await api.get('/api/auth/me');
+        const studentId =
+          sessionResponse.data?.user?.student_id ?? sessionResponse.data?.student_id;
+        if (!studentId) {
+          throw new Error("Student ID is missing from the session");
+        }
 
-  if (!studentInfo) {
+        const profileResponse = await api.get(`/api/student/profile/${studentId}`);
+        const profile = Array.isArray(profileResponse.data)
+          ? profileResponse.data[0]
+          : profileResponse.data;
+        if (!profile) {
+          throw new Error("Student profile was not returned");
+        }
+        if (active) setStudentInfo(profile);
+      } catch {
+        if (active) {
+          setError("تعذر تحميل بيانات الطالب. تحقق من اتصالك ثم أعد المحاولة.");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadProfile();
+    return () => {
+      active = false;
+    };
+  }, [retryCount]);
+
+  if (loading) {
     return <div className="od-loading" role="status"><div className="spinner-border text-primary" /></div>;
+  }
+
+  if (error) {
+    return (
+      <Container className="mt-4">
+        <Alert variant="danger" role="alert">
+          <div>{error}</div>
+          <Button className="mt-2" variant="outline-danger" onClick={() => setRetryCount(count => count + 1)}>
+            إعادة المحاولة
+          </Button>
+        </Alert>
+      </Container>
+    );
   }
 
   return (

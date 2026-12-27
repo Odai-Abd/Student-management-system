@@ -37,7 +37,7 @@ function ViewStudentCourses() {
         <Col md={10}>
           <Card className="shadow-sm border-0">
             <Card.Header style={{ textAlign: 'right' }}>
-              مواد الطالب
+              جدول المواد للطالب
             </Card.Header>
 
             <Card.Body>
@@ -48,13 +48,33 @@ function ViewStudentCourses() {
               ) : courses.length > 0 ? (
                 <div className="od-table-scroll">
                   <Table hover className="od-data-table" dir="rtl">
-                    <thead><tr><th>اسم المادة</th><th>القسم</th><th>الساعات</th></tr></thead>
+                    <thead>
+                      <tr>
+                        <th>رمز المادة</th>
+                        <th>اسم المادة</th>
+                        <th>الشعبة</th>
+                        <th>الأيام</th>
+                        <th>الوقت</th>
+                        <th>القاعة</th>
+                        <th>المدرّس</th>
+                        <th>الفصل</th>
+                      </tr>
+                    </thead>
                     <tbody>
                       {courses.map((course) => (
-                        <tr key={course.id}>
+                        <tr key={course.enrollment_id}>
+                          <td>{course.code}</td>
                           <td><strong>{course.name}</strong></td>
-                          <td>{course.department}</td>
-                          <td>{course.credits}</td>
+                          <td>{course.section_number}</td>
+                          <td>{course.days || "غير محدد"}</td>
+                          <td dir="ltr">
+                            {course.start_time ? String(course.start_time).slice(0, 5) : "--:--"}
+                            {" - "}
+                            {course.end_time ? String(course.end_time).slice(0, 5) : "--:--"}
+                          </td>
+                          <td>{course.room || "-"}</td>
+                          <td>{course.instructor_name || "بدون مدرس"}</td>
+                          <td>{course.term_name}</td>
                         </tr>
                       ))}
                     </tbody>

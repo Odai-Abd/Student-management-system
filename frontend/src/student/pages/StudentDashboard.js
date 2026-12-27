@@ -51,9 +51,9 @@ function StudentDashboard() {
       label: 'القائمة الرئيسية',
       items: [
         { key: 'profile', label: 'الملف الشخصي', icon: FaHome },
-        { key: 'courses', label: 'المواد الدراسية', icon: FaBook },
+        { key: 'courses', label: 'جدول المواد للطالب', icon: FaBook },
         { key: 'grades', label: 'الدرجات والنتائج', icon: FaChartBar },
-        { key: 'academic', label: 'GPA والتسجيل والشعب', icon: FaCalendarAlt },
+        { key: 'academic', label: 'GPA وCGPA', icon: FaCalendarAlt },
         { key: 'attendance', label: 'الحضور والغياب', icon: FaClipboardCheck }
       ]
     }
@@ -61,9 +61,9 @@ function StudentDashboard() {
 
   const pageMeta = {
     profile: ['الملف الشخصي', 'عرض وتحديث بيانات الطالب'],
-    courses: ['المواد الدراسية', 'جدول ومواد الفصل الحالي'],
+    courses: ['جدول المواد للطالب', 'أيام وأوقات الشُعب المسجّل بها الطالب'],
     grades: ['الدرجات والنتائج', 'نتائج المواد والمعدل'],
-    academic: ['التسجيل الأكاديمي', 'إدارة الشعب والتسجيل وGPA وCGPA'],
+    academic: ['المعدل الأكاديمي', 'عرض GPA وCGPA'],
     attendance: ['الحضور والغياب', 'سجل الحضور ونسبة الالتزام']
   };
 
