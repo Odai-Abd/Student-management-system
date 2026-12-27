@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Card, Container, Form, Button, Table, Row, Col } from "react-bootstrap";
+import { FaArchive, FaPlus } from "react-icons/fa";
 import api from "../../api";
 
 const emptyDepartment = { name: "", code: "" };
@@ -66,6 +67,9 @@ const columnLabels = {
   capacity: "السعة",
   prerequisite_course_id: "المادة السابقة",
   prerequisite_course_code: "رمز المادة السابقة",
+  prerequisite_code: "رمز المتطلب السابق",
+  prerequisite_name: "اسم المتطلب السابق",
+  prerequisite_course_name: "اسم المتطلب السابق",
   course_name: "المادة",
   seats_display: "المقاعد"
 };
@@ -449,52 +453,63 @@ function AcademicManagement({
               </Row>
             )}
             {active === "course_prerequisites" && (
-              <Row>
-                <Col>
-                  <Form.Select
-                    value={prerequisite.course_id}
-                    onChange={e => setPrerequisite({
-                      course_id: e.target.value,
-                      prerequisite_course_id: ""
-                    })}
-                  >
-                    <option value="">اختر المادة</option>
-                    {lookup.courses.map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.code} - {c.name || "مادة بلا اسم"} ({c.credits || 0} س)
-                      </option>
-                    ))}
-                  </Form.Select>
-                </Col>
-                <Col>
-                  <Form.Select
-                    value={prerequisite.prerequisite_course_id}
-                    disabled={!prerequisite.course_id}
-                    onChange={e => setPrerequisite({
-                      ...prerequisite,
-                      prerequisite_course_id: e.target.value
-                    })}
-                  >
-                    <option value="">اختر المادة السابقة</option>
-                    {lookup.courses
-                      .filter(c => c.id !== prerequisite.course_id)
-                      .map(c => (
+              <Row className="g-3">
+                <Col md={6}>
+                  <Form.Group>
+                    <Form.Label htmlFor="prereq-course-select">المادة</Form.Label>
+                    <Form.Select
+                      id="prereq-course-select"
+                      value={prerequisite.course_id}
+                      onChange={e => setPrerequisite({
+                        course_id: e.target.value,
+                        prerequisite_course_id: ""
+                      })}
+                    >
+                      <option value="">اختر المادة</option>
+                      {lookup.courses.map(c => (
                         <option key={c.id} value={c.id}>
                           {c.code} - {c.name || "مادة بلا اسم"} ({c.credits || 0} س)
                         </option>
                       ))}
-                  </Form.Select>
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+                <Col md={6}>
+                  <Form.Group>
+                    <Form.Label htmlFor="prereq-required-select">المتطلب السابق</Form.Label>
+                    <Form.Select
+                      id="prereq-required-select"
+                      value={prerequisite.prerequisite_course_id}
+                      disabled={!prerequisite.course_id}
+                      onChange={e => setPrerequisite({
+                        ...prerequisite,
+                        prerequisite_course_id: e.target.value
+                      })}
+                    >
+                      <option value="">اختر المادة السابقة</option>
+                      {lookup.courses
+                        .filter(c => c.id !== prerequisite.course_id)
+                        .map(c => (
+                          <option key={c.id} value={c.id}>
+                            {c.code} - {c.name || "مادة بلا اسم"} ({c.credits || 0} س)
+                          </option>
+                        ))}
+                    </Form.Select>
+                  </Form.Group>
                 </Col>
               </Row>
             )}
-            <Button type="submit" className="mt-3" size="sm">
-              {active === "sections" && editingSectionId ? "حفظ تعديل الشعبة" : "إضافة"}
-            </Button>
-            {active === "sections" && editingSectionId && (
-              <Button type="button" className="mt-3 ms-2" size="sm" variant="secondary" onClick={cancelEditingSection}>
-                إلغاء التعديل
+            <div className="d-flex align-items-center gap-2 mt-3">
+              <Button type="submit" variant="primary">
+                <FaPlus aria-hidden="true" />
+                <span>{active === "sections" && editingSectionId ? "حفظ تعديل الشعبة" : "إضافة"}</span>
               </Button>
-            )}
+              {active === "sections" && editingSectionId && (
+                <Button type="button" variant="secondary" onClick={cancelEditingSection}>
+                  إلغاء التعديل
+                </Button>
+              )}
+            </div>
           </Form>
 
           <Table responsive striped bordered className="mt-3">
@@ -558,7 +573,8 @@ function AcademicManagement({
                             </Button>
                           )}
                           <Button size="sm" variant="warning" onClick={() => remove(row)}>
-                            أرشفة / تعطيل
+                            <FaArchive aria-hidden="true" />
+                            <span>أرشفة / تعطيل</span>
                           </Button>
                         </div>
                       )}

@@ -336,15 +336,18 @@ function AgentChatPanel({ role }) {
         </section>
       )}
 
-      <button
-        type="button"
-        className={`agent-chat-launcher ${open ? "is-open" : ""}`}
-        onClick={() => setOpen((current) => !current)}
-        aria-expanded={open}
-        aria-label={open ? "إغلاق المساعد الأكاديمي" : "فتح المساعد الأكاديمي"}
-      >
-        {open ? <FaTimes /> : <><FaComments /><span>اسأل المساعد</span></>}
-      </button>
+      {!open && (
+        <button
+          type="button"
+          className="agent-chat-launcher"
+          onClick={() => setOpen(true)}
+          aria-expanded={open}
+          aria-label="فتح المساعد الأكاديمي"
+        >
+          <FaComments />
+          <span>اسأل المساعد</span>
+        </button>
+      )}
     </div>
   );
 }

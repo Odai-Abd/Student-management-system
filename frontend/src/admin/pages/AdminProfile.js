@@ -1,7 +1,19 @@
 import React, { useState, useEffect } from "react";
-import { Card, ListGroup, Button, Container, Row, Col, Form } from "react-bootstrap";
-import { FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaSave, FaEdit, FaArrowLeft, FaExclamationCircle } from "react-icons/fa";
+import { Button } from "react-bootstrap";
+import {
+  FaUser,
+  FaEnvelope,
+  FaPhone,
+  FaMapMarkerAlt,
+  FaSave,
+  FaEdit,
+  FaArrowLeft,
+  FaExclamationCircle,
+  FaCheckCircle,
+  FaUsers,
+} from "react-icons/fa";
 import api from "../../api";
+import "./AdminProfile.css";
 
 function AdminProfile() {
   const [userInfo, setUserInfo] = useState(null);
@@ -48,13 +60,14 @@ function AdminProfile() {
     });
   };
 
-  const handleSave = () => {
+  const handleSave = (e) => {
+    if (e) e.preventDefault();
     api
       .put("/api/admin/profile", updatedInfo)
       .then((response) => {
         setUserInfo(updatedInfo);
         setIsEditing(false);
-        setMessage(response.data.message );
+        setMessage(response.data.message || "تم تحديث البيانات بنجاح");
         setMessageType("success");
       })
       .catch((error) => {
@@ -64,158 +77,209 @@ function AdminProfile() {
         setMessageType("error");
       });
   };
-  
 
   const backToProfilePage = () => {
+    setUpdatedInfo(userInfo);
     setIsEditing(false);
+    setMessage("");
   };
 
   if (loading) {
-    return <div className="od-loading" role="status"><div className="spinner-border text-primary" /></div>;
+    return (
+      <div className="od-loading" role="status">
+        <div className="spinner-border text-primary" />
+      </div>
+    );
   }
 
   if (loadError) {
     return (
-      <Container className="mt-4">
-        <Row className="justify-content-center">
-          <Col md={8}>
-            <div className="od-data-state od-data-state-error" role="alert">
-              <FaExclamationCircle />
-              <span>{loadError}</span>
-              <Button variant="outline-primary" onClick={loadProfile}>
-                إعادة المحاولة
-              </Button>
-            </div>
-          </Col>
-        </Row>
-      </Container>
+      <div className="od-profile-stage">
+        <div
+          className="od-data-state od-data-state-error"
+          style={{ maxWidth: 740, width: "100%" }}
+          role="alert"
+        >
+          <FaExclamationCircle />
+          <span>{loadError}</span>
+          <Button variant="outline-primary" onClick={loadProfile}>
+            إعادة المحاولة
+          </Button>
+        </div>
+      </div>
     );
   }
 
   if (!userInfo) {
     return (
-      <Container className="mt-4">
-        <div className="od-data-state" role="status">
+      <div className="od-profile-stage">
+        <div
+          className="od-data-state"
+          style={{ maxWidth: 740, width: "100%" }}
+          role="status"
+        >
           لا تتوفر بيانات الحساب.
         </div>
-      </Container>
+      </div>
     );
   }
 
+  const infoRows = [
+    {
+      key: "full_name",
+      label: "الاسم الكامل",
+      value: userInfo.full_name || "—",
+      icon: FaUser,
+      isLtr: false,
+    },
+    {
+      key: "email",
+      label: "البريد الإلكتروني",
+      value: userInfo.email || "—",
+      icon: FaEnvelope,
+      isLtr: true,
+    },
+    {
+      key: "phone",
+      label: "رقم الهاتف",
+      value: userInfo.phone || "—",
+      icon: FaPhone,
+      isLtr: true,
+    },
+    {
+      key: "address",
+      label: "العنوان",
+      value: userInfo.address || "—",
+      icon: FaMapMarkerAlt,
+      isLtr: false,
+    },
+  ];
+
   return (
-    <Container className="mt-4">
-      <Row className="justify-content-center">
-        <Col md={8}>
-          <Card className="shadow-lg border-0">
-            {/* تعديل لون خلفية header */}
-            <Card.Header className="text-center">
-              {isEditing ? "تعديل تفاصيل الحساب" : "تفاصيل الحساب"}
-            </Card.Header>
-            {message && messageType === "error" && (
-  <div className="d-flex justify-content-center my-3">
-    <div
-      className="px-4 py-2 rounded  d-flex align-items-center gap-2 text-danger"
-      style={{
-        backgroundColor: "#fff",
-        fontWeight: "500",
-        fontSize: "16px",
-      }}
-    >
-      <FaExclamationCircle />
-      <span>{message}</span>
-    </div>
-  </div>
-)}
+    <div className="od-profile-stage">
+      <section className="od-profile-card" aria-label="تفاصيل الحساب">
+        <div className="od-profile-badge">
+          <FaUsers aria-hidden="true" />
+          <span>{isEditing ? "تعديل تفاصيل الحساب" : "تفاصيل الحساب"}</span>
+        </div>
 
-
-
-            <Card.Body>
-              {isEditing ? (
-                <Form>
-                  <Form.Group className="mb-3">
-                    <Form.Label>الاسم الكامل</Form.Label>
-                    <Form.Control
-                      type="text"
-                      name="full_name"
-                      value={updatedInfo.full_name}
-                      onChange={handleChange}
-                    />
-                  </Form.Group>
-
-                  <Form.Group className="mb-3">
-                    <Form.Label>البريد الإلكتروني</Form.Label>
-                    <Form.Control
-                      type="email"
-                      name="email"
-                      value={updatedInfo.email}
-                      onChange={handleChange}
-                    />
-                  </Form.Group>
-
-                  <Form.Group className="mb-3">
-                    <Form.Label>رقم الهاتف</Form.Label>
-                    <Form.Control
-                      type="text"
-                      name="phone"
-                      value={updatedInfo.phone}
-                      onChange={handleChange}
-                    />
-                  </Form.Group>
-
-                  <Form.Group className="mb-3">
-                    <Form.Label>العنوان</Form.Label>
-                    <Form.Control
-                      type="text"
-                      name="address"
-                      value={updatedInfo.address}
-                      onChange={handleChange}
-                    />
-                  </Form.Group>
-
-                  <div className="d-flex gap-3 justify-content-center">
-                    <Button variant="success" onClick={handleSave}>
-                      <FaSave className="me-2" /> تأكيد
-                    </Button>
-                    <Button variant="secondary" onClick={backToProfilePage}>
-                      <FaArrowLeft className="me-2" /> رجوع
-                    </Button>
-                  </div>
-                </Form>
-              ) : (
-                <ListGroup variant="flush">
-                  <ListGroup.Item className="d-flex justify-content-between">
-                    <strong><FaUser className="me-2" /> الاسم الكامل:</strong>
-                    <span>{userInfo.full_name}</span>
-                  </ListGroup.Item>
-                  <ListGroup.Item className="d-flex justify-content-between">
-                    <strong><FaEnvelope className="me-2" /> البريد الإلكتروني:</strong>
-                    <span>{userInfo.email}</span>
-                  </ListGroup.Item>
-                  <ListGroup.Item className="d-flex justify-content-between">
-                    <strong><FaPhone className="me-2" /> رقم الهاتف:</strong>
-                    <span>{userInfo.phone}</span>
-                  </ListGroup.Item>
-                  <ListGroup.Item className="d-flex justify-content-between">
-                    <strong><FaMapMarkerAlt className="me-2" /> العنوان:</strong>
-                    <span>{userInfo.address}</span>
-                  </ListGroup.Item>
-                </ListGroup>
-              )}
-            </Card.Body>
-
-            {!isEditing && (
-              <Card.Footer className="text-center">
-                <Button
-                  onClick={() => setIsEditing(true)} 
-                  variant="primary">
-                  <FaEdit className="me-2" /> تعديل الملف الشخصي
-                </Button>
-              </Card.Footer>
+        {message && (
+          <div
+            className={`od-profile-alert ${messageType === "error" ? "is-error" : "is-success"
+              }`}
+            role="alert"
+          >
+            {messageType === "error" ? (
+              <FaExclamationCircle aria-hidden="true" />
+            ) : (
+              <FaCheckCircle aria-hidden="true" />
             )}
-          </Card>
-        </Col>
-      </Row>
-    </Container>
+            <span>{message}</span>
+          </div>
+        )}
+
+        {isEditing ? (
+          <form className="od-profile-form" onSubmit={handleSave}>
+            <div className="od-profile-field">
+              <label htmlFor="admin-full-name">الاسم الكامل</label>
+              <input
+                id="admin-full-name"
+                type="text"
+                name="full_name"
+                value={updatedInfo.full_name || ""}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div className="od-profile-field">
+              <label htmlFor="admin-email">البريد الإلكتروني</label>
+              <input
+                id="admin-email"
+                type="email"
+                name="email"
+                dir="ltr"
+                value={updatedInfo.email || ""}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div className="od-profile-field">
+              <label htmlFor="admin-phone">رقم الهاتف</label>
+              <input
+                id="admin-phone"
+                type="text"
+                name="phone"
+                dir="ltr"
+                value={updatedInfo.phone || ""}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div className="od-profile-field">
+              <label htmlFor="admin-address">العنوان</label>
+              <input
+                id="admin-address"
+                type="text"
+                name="address"
+                value={updatedInfo.address || ""}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div className="od-profile-footer">
+              <button type="submit" className="od-profile-btn-primary">
+                <FaSave aria-hidden="true" />
+                <span>تأكيد</span>
+              </button>
+              <button
+                type="button"
+                className="od-profile-btn-secondary"
+                onClick={backToProfilePage}
+              >
+                <FaArrowLeft aria-hidden="true" />
+                <span>رجوع</span>
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <div className="od-profile-rows">
+              {infoRows.map((row) => {
+                const Icon = row.icon;
+                return (
+                  <div className="od-profile-row" key={row.key}>
+                    <div className="od-profile-row-label">
+                      <Icon className="od-profile-row-icon" aria-hidden="true" />
+                      <span>{row.label}</span>
+                    </div>
+                    <div
+                      className={`od-profile-row-value ${row.isLtr ? "is-ltr" : ""
+                        }`}
+                    >
+                      {row.value}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="od-profile-footer">
+              <button
+                type="button"
+                className="od-profile-btn-primary"
+                onClick={() => {
+                  setMessage("");
+                  setIsEditing(true);
+                }}
+              >
+                <FaEdit aria-hidden="true" />
+                <span>تعديل الملف الشخصي</span>
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
   );
 }
 
