@@ -6,7 +6,6 @@ import {
   FaEyeSlash,
   FaSignInAlt,
   FaGraduationCap,
-  FaUserShield,
   FaUserCog,
   FaChalkboardTeacher,
   FaUserGraduate
@@ -26,13 +25,6 @@ const getDashboardPath = (role) => {
 };
 
 const demoAccounts = [
-  {
-    role: 'admin',
-    label: 'مراقب النظام',
-    email: 'admin@od-university.edu',
-    password: '12345678',
-    icon: FaUserShield
-  },
   {
     role: 'registrar',
     label: 'مسؤول التسجيل',
@@ -55,11 +47,6 @@ const demoAccounts = [
     icon: FaUserGraduate
   }
 ];
-
-const demoModeEnabled =
-  process.env.REACT_APP_DEMO_MODE === 'true' ||
-  process.env.REACT_APP_PRESENTATION_MODE === 'true' ||
-  process.env.NODE_ENV === 'development';
 
 const hasArabic = (text) => typeof text === 'string' && /[\u0600-\u06FF]/.test(text);
 
@@ -268,30 +255,28 @@ function LoginPage() {
             </button>
           </form>
 
-          {demoModeEnabled && (
-            <section className="od-auth-demo" aria-label="حسابات العرض التجريبية">
-              <div className="od-auth-demo-warning">
-                حسابات العرض التجريبية مخصصة لبناء العرض فقط وليست حسابات تسجيل عام
-              </div>
-              <div className="od-auth-demo-grid">
-                {demoAccounts.map((account) => {
-                  const Icon = account.icon;
-                  return (
-                    <button
-                      key={account.role}
-                      type="button"
-                      className="od-auth-demo-btn"
-                      onClick={() => handleDemoFill(account)}
-                      disabled={loading}
-                    >
-                      <Icon aria-hidden="true" />
-                      <span>{account.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+          <section className="od-auth-demo" aria-label="حسابات العرض التجريبية">
+            <div className="od-auth-demo-warning">
+              حسابات العرض التجريبية مخصصة لبناء العرض فقط وليست حسابات تسجيل عام
+            </div>
+            <div className="od-auth-demo-grid">
+              {demoAccounts.map((account) => {
+                const Icon = account.icon;
+                return (
+                  <button
+                    key={account.role}
+                    type="button"
+                    className="od-auth-demo-btn"
+                    onClick={() => handleDemoFill(account)}
+                    disabled={loading}
+                  >
+                    <Icon aria-hidden="true" />
+                    <span>{account.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         </div>
 
         {/* Left Column (RTL): Visual Brand Panel */}
