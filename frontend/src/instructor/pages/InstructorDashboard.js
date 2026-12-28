@@ -318,7 +318,7 @@ function InstructorDashboard() {
       roleLabel="مدرّس"
       userName="حساب المدرّس"
       navGroups={[{
-        label: "القائمة الرئيسية",
+        label: "بيانات المدرّس الشخصية",
         items: [
           { key: "sections", label: "الشعب المخصصة", icon: FaChalkboardTeacher },
           { key: "students", label: "طلاب الشعب", icon: FaUsers },
