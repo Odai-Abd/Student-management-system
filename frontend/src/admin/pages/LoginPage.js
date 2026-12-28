@@ -48,10 +48,7 @@ const demoAccounts = [
   }
 ];
 
-const showDemoAccounts =
-  process.env.REACT_APP_DEMO_MODE === 'true' ||
-  process.env.REACT_APP_PRESENTATION_MODE === 'true' ||
-  process.env.NODE_ENV === 'development';
+const showDemoAccounts = process.env.REACT_APP_ENABLE_DEMO_PANEL === 'true';
 
 const hasArabic = (text) => typeof text === 'string' && /[\u0600-\u06FF]/.test(text);
 

@@ -63,7 +63,7 @@ cp .env.example .env
 npm start
 ```
 
-Set `REACT_APP_DEMO_MODE=true` only for an approved demonstration environment. The demo panel is also shown during local CRA development or when `REACT_APP_PRESENTATION_MODE=true`. It is hidden in normal production builds by default.
+Set `REACT_APP_ENABLE_DEMO_PANEL=true` before building the frontend to show the demo-only login panel in the deployed CRA app. Leave it unset or false to hide the panel.
 
 ## Supabase Migration 002
 
