@@ -97,7 +97,7 @@ function AdminProfile() {
       <div className="od-profile-stage">
         <div
           className="od-data-state od-data-state-error"
-          style={{ maxWidth: 740, width: "100%" }}
+          style={{ width: "100%" }}
           role="alert"
         >
           <FaExclamationCircle />
@@ -115,7 +115,7 @@ function AdminProfile() {
       <div className="od-profile-stage">
         <div
           className="od-data-state"
-          style={{ maxWidth: 740, width: "100%" }}
+          style={{ width: "100%" }}
           role="status"
         >
           لا تتوفر بيانات الحساب.

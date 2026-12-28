@@ -25,18 +25,6 @@
   direction: rtl;
 }
 
-/* 90% desktop visual scale so more content fits clearly at 100% browser zoom */
-@media (min-width: 1024px) {
-  .od-app-shell {
-    zoom: 0.9;
-    min-height: calc(100vh / 0.9);
-  }
-
-  .od-app-shell .od-main {
-    min-height: calc(100vh / 0.9);
-  }
-}
-
 /* ==================== Sidebar (#1B2A4A) ==================== */
 .od-sidebar {
   position: fixed;
@@ -428,12 +416,37 @@
   font-weight: 700;
 }
 
-/* ==================== Content Area ==================== */
+/* ==================== Content Area (90% desktop, 96% mobile) ==================== */
 .od-content {
   position: relative;
   z-index: 10;
   flex: 1;
-  padding: 20px 28px 96px;
+  width: 90%;
+  max-width: 90%;
+  margin-inline: auto;
+  padding: 20px 0 96px;
+}
+
+/* Override Bootstrap fixed container & centered wrapper-column limits inside the 90% shell */
+.od-app-shell .od-content .container,
+.od-app-shell .od-content .container-fluid {
+  width: 100%;
+  max-width: 100%;
+  padding-inline: 0;
+  margin-inline: auto;
+}
+
+.od-app-shell .od-content > .container > .row.justify-content-center,
+.od-app-shell .od-content > .container-fluid > .row.justify-content-center {
+  margin-inline: 0;
+}
+
+.od-app-shell .od-content > .container > .row.justify-content-center > [class*="col-"],
+.od-app-shell .od-content > .container-fluid > .row.justify-content-center > [class*="col-"] {
+  flex: 0 0 100%;
+  width: 100%;
+  max-width: 100%;
+  padding-inline: 0;
 }
 
 .od-overlay {
@@ -500,6 +513,7 @@
   font-weight: 800;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -509,6 +523,7 @@
   color: #475569;
   display: -webkit-box;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -535,6 +550,7 @@
 .od-clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -682,12 +698,18 @@
 }
 
 .od-app-shell .table-responsive {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: 14px;
   border: 1px solid #e2e8f0;
   background: #ffffff;
 }
 
 .od-app-shell .table {
+  width: 100%;
+  min-width: 100%;
   margin-bottom: 0;
   border-color: #e8eef3;
   vertical-align: middle;
@@ -1168,11 +1190,21 @@
   }
 
   .od-content {
-    padding: 16px 18px 36px;
+    width: 90%;
+    max-width: 90%;
+    padding: 16px 0 92px;
   }
 
   .od-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .od-content {
+    width: 96%;
+    max-width: 96%;
+    padding: 14px 0 88px;
   }
 }
 
@@ -1196,10 +1228,6 @@
   .od-user-card {
     padding: 4px;
     height: auto;
-  }
-
-  .od-content {
-    padding: 14px 12px 28px;
   }
 
   .od-kpi-grid {
