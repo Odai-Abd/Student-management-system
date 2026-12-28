@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, Container, Row, Col, Spinner, Table } from 'react-bootstrap';
 import api from '../../api';
 import Cookies from 'js-cookie'; // ✅ استيراد js-cookie
+import { formatDays, formatTermName } from "../../utils/displayFormatters";
 
 function ViewStudentCourses() {
   const [courses, setCourses] = useState([]);
@@ -50,7 +51,6 @@ function ViewStudentCourses() {
                   <Table hover className="od-data-table" dir="rtl">
                     <thead>
                       <tr>
-                        <th>رمز المادة</th>
                         <th>اسم المادة</th>
                         <th>الشعبة</th>
                         <th>الأيام</th>
@@ -63,10 +63,9 @@ function ViewStudentCourses() {
                     <tbody>
                       {courses.map((course) => (
                         <tr key={course.enrollment_id}>
-                          <td>{course.code}</td>
                           <td><strong>{course.name}</strong></td>
                           <td>{course.section_number}</td>
-                          <td>{course.days || "غير محدد"}</td>
+                          <td>{formatDays(course.days)}</td>
                           <td dir="ltr">
                             {course.start_time ? String(course.start_time).slice(0, 5) : "--:--"}
                             {" - "}
@@ -74,7 +73,7 @@ function ViewStudentCourses() {
                           </td>
                           <td>{course.room || "-"}</td>
                           <td>{course.instructor_name || "بدون مدرس"}</td>
-                          <td>{course.term_name}</td>
+                          <td>{formatTermName(course.term_name)}</td>
                         </tr>
                       ))}
                     </tbody>

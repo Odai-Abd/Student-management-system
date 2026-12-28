@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Card, Container, Row, Col, Table, Spinner } from "react-bootstrap";
 import api from "../../api";
 import Cookies from "js-cookie"; // ✅ استيراد js-cookie
+import { formatGradeStatus } from "../../utils/displayFormatters";
 
 function ViewGrades() {
   // استرجاع student_id من الكوكيز
@@ -64,7 +65,7 @@ function ViewGrades() {
                           <td>{grade.midterm}</td>
                           <td>{grade.final}</td>
                           <td>{grade.total}</td>
-                          <td>{grade.status}</td>
+                          <td>{formatGradeStatus(grade.status)}</td>
                         </tr>
                       ))
                     ) : (

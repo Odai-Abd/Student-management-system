@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Card, Container, Form, Button, Table, Row, Col } from "react-bootstrap";
 import { FaArchive, FaPlus } from "react-icons/fa";
 import api from "../../api";
+import { formatDays, formatTermName } from "../../utils/displayFormatters";
 
 const emptyDepartment = { name: "", code: "" };
 const emptyMajor = { department_id: "", name: "", code: "", total_credits_required: "" };
@@ -82,15 +83,9 @@ const formatValue = (key, value) => {
   if ((key === "start_time" || key === "end_time") && value) {
     return String(value).slice(0, 5);
   }
-  if (key === "days" && value) {
-    const dayNames = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-    if (Array.isArray(value)) {
-      return value.map(day => dayNames[Number(day) - 1] || day).join("، ");
-    }
-    if (/^\d+$/.test(String(value))) {
-      const days = String(value).split("").map(Number);
-      return days.map(day => dayNames[day - 1] || day).join("، ");
-    }
+  if (key === "days") return formatDays(value);
+  if (key === "term_name" || (key === "name" && /^[A-Za-z].*Semester/i.test(String(value || "")))) {
+    return formatTermName(value);
   }
   return String(value ?? "");
 };
@@ -354,9 +349,9 @@ function AcademicManagement({
                   <Form.Select value={section.term_id} onChange={e => setSection({ ...section, term_id: e.target.value })}>
                     <option value="">اختر الفصل</option>
                     {section.term_id && !lookup.terms.some(termOption => termOption.id === section.term_id) && (
-                      <option value={section.term_id}>{section.term_name || "فصل غير نشط"}</option>
+                      <option value={section.term_id}>{formatTermName(section.term_name) || "فصل غير نشط"}</option>
                     )}
-                    {lookup.terms.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    {lookup.terms.map(t => <option key={t.id} value={t.id}>{formatTermName(t.name)}</option>)}
                   </Form.Select>
                 </Col>
                 <Col>

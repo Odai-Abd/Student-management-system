@@ -60,7 +60,7 @@ function StudentAttendance() {
               <tbody>
                 {records.map((record, index) => (
                   <tr key={`${record.session_date}-${index}`}>
-                    <td>{record.course_code} - {record.course_name}</td>
+                    <td>{record.course_name}</td>
                     <td dir="ltr" className="unicode-bidi-isolate">{record.session_date}</td>
                     <td><span className={`od-status-badge ${record.status === "present" ? "is-active" : "is-inactive"}`}>
                       {record.status === "present" ? "حاضر" : record.status === "absent" ? "غائب" : "بعذر"}

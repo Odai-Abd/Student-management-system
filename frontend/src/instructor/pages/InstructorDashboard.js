@@ -6,6 +6,7 @@ import { FaChalkboardTeacher, FaUsers, FaChartBar, FaClipboardCheck } from "reac
 import api from "../../api";
 import AppShell from "../../components/AppShell";
 import InstructorAttendance from "./InstructorAttendance";
+import { formatDays, formatTermName } from "../../utils/displayFormatters";
 
 const requestSectionStudents = (sectionId, signal) =>
   api.get(`/api/instructor/sections/${sectionId}/students`, { signal });
@@ -112,7 +113,7 @@ function InstructorDashboard() {
   };
 
   const sectionLabel = (section) =>
-    `${section.course_code} - شعبة ${section.section_number} (${section.term_name})`;
+    `${section.course_name} - شعبة ${section.section_number} (${formatTermName(section.term_name)})`;
 
   const sectionSelector = (
     <Form.Group className="mb-3" style={{ maxWidth: 520 }}>
@@ -162,12 +163,11 @@ function InstructorDashboard() {
                   <tr key={section.id}>
                     <td>
                       <strong>{section.course_name}</strong>
-                      <span className="d-block text-muted">{section.course_code}</span>
                     </td>
                     <td>{section.section_number}</td>
-                    <td>{section.term_name}</td>
+                    <td>{formatTermName(section.term_name)}</td>
                     <td>
-                      {section.days || "غير محدد"}
+                      {formatDays(section.days)}
                       <span className="d-block" dir="ltr">
                         {section.start_time?.slice(0, 5) || "--:--"} – {section.end_time?.slice(0, 5) || "--:--"}
                       </span>

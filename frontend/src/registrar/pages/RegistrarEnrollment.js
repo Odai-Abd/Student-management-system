@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Card, Form, Button, Spinner, Table } from "react-bootstrap";
 import { FaExchangeAlt, FaTrash } from "react-icons/fa";
 import api from "../../api";
+import { formatDays, formatTermName } from "../../utils/displayFormatters";
 
 function RegistrarEnrollment() {
   const [students, setStudents] = useState([]);
@@ -118,10 +119,10 @@ function RegistrarEnrollment() {
                   value={section.id}
                   disabled={Number(section.enrolled_count) >= Number(section.capacity)}
                 >
-                  {section.course_code} - {section.course_name}
+                  {section.course_name}
                   {" | "}شعبة {section.section_number}
-                  {" | "}{section.term_name}
-                  {" | "}{section.days || "الأيام غير محددة"}
+                  {" | "}{formatTermName(section.term_name)}
+                  {" | "}{formatDays(section.days)}
                   {" | "}{section.instructor_name || "بدون مدرس"}
                   {" | "}{section.enrolled_count || 0} / {section.capacity}
                   {Number(section.enrolled_count) >= Number(section.capacity) ? " - مكتملة" : ""}
@@ -142,7 +143,6 @@ function RegistrarEnrollment() {
                 <thead>
                   <tr>
                     <th>المادة</th>
-                    <th>الرمز</th>
                     <th>الشعبة</th>
                     <th>الفصل</th>
                     <th>الأيام</th>
@@ -156,10 +156,9 @@ function RegistrarEnrollment() {
                   {registrations.map(registration => (
                     <tr key={registration.enrollment_id}>
                       <td>{registration.course_name}</td>
-                      <td>{registration.course_code}</td>
                       <td>{registration.section_number}</td>
-                      <td>{registration.term_name}</td>
-                      <td>{registration.days || "غير محدد"}</td>
+                      <td>{formatTermName(registration.term_name)}</td>
+                      <td>{formatDays(registration.days)}</td>
                       <td>{registration.instructor_name || "بدون مدرس"}</td>
                       <td>{formatTime(registration.start_time)} - {formatTime(registration.end_time)}</td>
                       <td>{registration.room || "-"}</td>

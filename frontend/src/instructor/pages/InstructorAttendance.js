@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Alert, Button, Card, Form, Spinner, Table } from "react-bootstrap";
 import { FaSave, FaTrash } from "react-icons/fa";
 import api from "../../api";
+import { formatTermName } from "../../utils/displayFormatters";
 
 const attendanceStatuses = [
   { value: "present", label: "حاضر" },
@@ -162,7 +163,7 @@ function InstructorAttendance({ sections, selectedSectionId, onSectionChange }) 
           <option value="">اختر الشعبة</option>
           {sections.map(section => (
             <option key={section.id} value={section.id}>
-              {section.course_code} - شعبة {section.section_number} ({section.term_name})
+              {section.course_name} - شعبة {section.section_number} ({formatTermName(section.term_name)})
             </option>
           ))}
         </Form.Select>
