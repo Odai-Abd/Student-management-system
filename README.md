@@ -34,7 +34,7 @@ Demo seed accounts are listed in `backend/database/seed.sql`. Demo buttons on th
 
 Section ownership is enforced by joining `sections.instructor_id` to the authenticated instructor's user ID. A student must have an active enrollment in a section before attendance or grade operations. Student access is additionally checked against `students.user_id`.
 
-Grades use `workflow_status` with `draft`, `submitted`, `locked`, and `published` states. Existing records are migrated to `published` to preserve compatibility. Non-admin instructors cannot modify locked grades. Administrative and excused-attendance changes are recorded in `audit_logs` when that table is available.
+Grades use `workflow_status` with `draft`, `submitted`, `locked`, and `published` states. Existing records are migrated to `published` to preserve compatibility. Instructors cannot modify locked or published grades. An administrator must reopen a locked or published grade through `POST /api/admin/grade/:id/reopen` with a non-empty `reason`; the reopening is recorded in `audit_logs`. Administrative and excused-attendance changes are also recorded in `audit_logs` when that table is available.
 
 ## Authentication
 
@@ -85,6 +85,17 @@ node migrations/run_migration.js
 
 The runner requires `DATABASE_URL` and applies the migration inside the SQL transaction. Do not rerun the seed scripts against a shared or production database unless a controlled reset is intended.
 
+## Attendance and integrity migration 006
+
+After migrations 002-005 have been applied, back up the database and apply `006_attendance_and_grade_integrity.sql` to the same database used by the backend:
+
+```bash
+cd backend
+node migrations/run_migration.js migrations/006_attendance_and_grade_integrity.sql
+```
+
+In the Supabase SQL Editor, run the complete migration file once. It adds named `CHECK` constraints for grade ranges and section time order, and changes hard-delete behavior for grade and attendance history to `RESTRICT`. The migration uses `NOT VALID` so existing rows are not scanned or rejected during deployment; the constraints still apply to new and updated rows. Review historical rows and their foreign-key references before validating constraints manually. Do not delete related history to make validation pass.
+
 Verification SQL:
 
 ```sql
@@ -96,6 +107,27 @@ SELECT * FROM attendance_sessions LIMIT 10;
 SELECT * FROM attendance_records LIMIT 10;
 SELECT id, workflow_status FROM grades LIMIT 10;
 ```
+
+After confirming there are no historical violations, validate the new checks as needed:
+
+```sql
+ALTER TABLE grades VALIDATE CONSTRAINT grades_midterm_range_006_check;
+ALTER TABLE grades VALIDATE CONSTRAINT grades_final_range_006_check;
+ALTER TABLE grades VALIDATE CONSTRAINT grades_total_range_006_check;
+ALTER TABLE grades VALIDATE CONSTRAINT grades_grade_points_range_006_check;
+ALTER TABLE sections VALIDATE CONSTRAINT sections_time_range_006_check;
+```
+
+The new foreign keys are immediate `RESTRICT` constraints, not deferred constraints. After confirming existing references are intact, validate them with:
+
+```sql
+ALTER TABLE grades VALIDATE CONSTRAINT grades_enrollment_delete_restrict_006;
+ALTER TABLE attendance_sessions VALIDATE CONSTRAINT attendance_session_section_delete_restrict_006;
+ALTER TABLE attendance_records VALIDATE CONSTRAINT attendance_record_session_delete_restrict_006;
+ALTER TABLE attendance_records VALIDATE CONSTRAINT attendance_record_student_delete_restrict_006;
+```
+
+Deleting a parent with grade or attendance history is intentionally blocked.
 
 ## Testing Access
 

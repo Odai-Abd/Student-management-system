@@ -4,6 +4,13 @@ const { authenticate, requireRole } = require("../middleware/middleware");
 
 const router = express.Router();
 
+const isValidSessionDate = (value) => {
+  const match = typeof value === "string" && /^(\d{4})-\d{2}-\d{2}$/.exec(value);
+  if (!match || Number(match[1]) === 0) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
 const getOwnedSection = async (sectionId, user) => {
   if (String(user.role).toLowerCase() === "admin") {
     const result = await pool.query("SELECT * FROM sections WHERE id = $1", [sectionId]);
@@ -85,8 +92,37 @@ router.post(
     if (!sessionDate) {
       return res.status(400).json({ message: "session_date is required" });
     }
+    if (!isValidSessionDate(sessionDate)) {
+      return res.status(400).json({ message: "session_date must be a valid YYYY-MM-DD date" });
+    }
 
     try {
+      const termResult = await pool.query(
+        `SELECT TO_CHAR(t.start_date, 'YYYY-MM-DD') AS start_date,
+                TO_CHAR(t.end_date, 'YYYY-MM-DD') AS end_date,
+                TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD') AS today
+         FROM sections sec
+         LEFT JOIN terms t ON t.id = sec.term_id
+         WHERE sec.id = $1`,
+        [section.id]
+      );
+      if (!termResult.rows.length ||
+          !termResult.rows[0].start_date ||
+          !termResult.rows[0].end_date ||
+          !termResult.rows[0].today) {
+        return res.status(409).json({
+          message: "لا يمكن إنشاء جلسة الحضور لأن نطاق تواريخ الفصل الدراسي غير متاح"
+        });
+      }
+
+      const { start_date: startDate, end_date: endDate, today } = termResult.rows[0];
+      if (sessionDate > today) {
+        return res.status(400).json({ message: "لا يمكن إنشاء جلسة حضور بتاريخ مستقبلي" });
+      }
+      if (sessionDate < startDate || sessionDate > endDate) {
+        return res.status(400).json({ message: "تاريخ جلسة الحضور خارج نطاق الفصل الدراسي" });
+      }
+
       const result = await pool.query(
         `INSERT INTO attendance_sessions
          (section_id, session_date, topic, created_by)
@@ -179,7 +215,11 @@ router.post(
 
         const enrollment = await client.query(
           `SELECT id FROM enrollments
-           WHERE section_id = $1 AND student_id = $2 AND status = 'enrolled'`,
+           WHERE section_id = $1
+             AND student_id = $2
+             AND status = 'enrolled'
+             AND is_active = true
+             AND deleted_at IS NULL`,
           [session.section_id, record.student_id]
         );
         if (!enrollment.rows.length) {

@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS enrollments (
 
 CREATE TABLE IF NOT EXISTS grades (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    enrollment_id UUID NOT NULL UNIQUE REFERENCES enrollments(id) ON DELETE CASCADE,
+    enrollment_id UUID NOT NULL UNIQUE REFERENCES enrollments(id) ON DELETE RESTRICT,
     midterm NUMERIC(5, 2) CHECK (midterm BETWEEN 0 AND 40),
     final NUMERIC(5, 2) CHECK (final BETWEEN 0 AND 60),
     total NUMERIC(5, 2) CHECK (total BETWEEN 0 AND 100),
@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 CREATE TABLE IF NOT EXISTS attendance_sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    section_id UUID NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
+    section_id UUID NOT NULL REFERENCES sections(id) ON DELETE RESTRICT,
     session_date DATE NOT NULL,
     topic TEXT,
     created_by UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -132,8 +132,8 @@ CREATE TABLE IF NOT EXISTS attendance_sessions (
 
 CREATE TABLE IF NOT EXISTS attendance_records (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    session_id UUID NOT NULL REFERENCES attendance_sessions(id) ON DELETE CASCADE,
-    student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    session_id UUID NOT NULL REFERENCES attendance_sessions(id) ON DELETE RESTRICT,
+    student_id UUID NOT NULL REFERENCES students(id) ON DELETE RESTRICT,
     status VARCHAR(20) NOT NULL CHECK (status IN ('present', 'absent', 'excused')),
     note TEXT,
     updated_by UUID REFERENCES users(id) ON DELETE SET NULL,

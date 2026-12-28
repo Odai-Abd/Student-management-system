@@ -1,6 +1,7 @@
 const express = require("express");
 const { pool } = require("../config/db");
 const { authenticate, requireRole, validateGrade } = require("../middleware/middleware");
+const { isGradeReadOnly } = require("../utils/gradeWorkflow");
 
 const router = express.Router();
 router.use(authenticate, requireRole("instructor", "admin"));
@@ -102,9 +103,9 @@ router.put("/grades/:gradeId", validateGrade, async (req, res) => {
       await client.query("ROLLBACK");
       return res.status(403).json({ message: "Grade is outside your assigned sections" });
     }
-    if (oldGrade.workflow_status === "locked" && req.user.role !== "admin") {
+    if (isGradeReadOnly(oldGrade.workflow_status)) {
       await client.query("ROLLBACK");
-      return res.status(403).json({ message: "Locked grades cannot be modified" });
+      return res.status(409).json({ message: "Grade must be reopened by an administrator before editing" });
     }
 
     const grade = calculateGrade(midterm, final);
@@ -113,10 +114,14 @@ router.put("/grades/:gradeId", validateGrade, async (req, res) => {
        SET midterm = $1, final = $2, total = $3, letter_grade = $4,
            grade_points = $5, status = $6, workflow_status = 'submitted',
            updated_by = $7, updated_at = NOW()
-       WHERE id = $8
+       WHERE id = $8 AND workflow_status NOT IN ('locked', 'published')
        RETURNING *`,
       [midterm, final, grade.total, grade.letter_grade, grade.grade_points, grade.status, req.user.id, req.params.gradeId]
     );
+    if (!updated.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "Grade must be reopened by an administrator before editing" });
+    }
 
     await client.query(
       `INSERT INTO audit_logs
@@ -171,9 +176,9 @@ router.put("/enrollments/:enrollmentId/grade", validateGrade, async (req, res) =
     }
 
     const old = ownership.rows[0];
-    if (old.workflow_status === "locked" && req.user.role !== "admin") {
+    if (isGradeReadOnly(old.workflow_status)) {
       await client.query("ROLLBACK");
-      return res.status(403).json({ message: "Locked grades cannot be modified" });
+      return res.status(409).json({ message: "Grade must be reopened by an administrator before editing" });
     }
     const grade = calculateGrade(midterm, final);
     const updated = await client.query(
@@ -186,9 +191,14 @@ router.put("/enrollments/:enrollmentId/grade", validateGrade, async (req, res) =
                      grade_points = EXCLUDED.grade_points, status = EXCLUDED.status,
                      workflow_status = 'submitted',
                      updated_by = EXCLUDED.updated_by, updated_at = NOW()
+       WHERE grades.workflow_status NOT IN ('locked', 'published')
        RETURNING *`,
       [req.params.enrollmentId, midterm, final, grade.total, grade.letter_grade, grade.grade_points, grade.status, req.user.id]
     );
+    if (!updated.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "Grade must be reopened by an administrator before editing" });
+    }
     await client.query(
       `INSERT INTO audit_logs
        (actor_user_id, action, entity_type, entity_id, old_values, new_values)

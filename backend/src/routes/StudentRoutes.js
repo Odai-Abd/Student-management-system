@@ -1,7 +1,8 @@
 const express = require("express");
 const { pool } = require("../config/db");
 const { authenticate, requireRole } = require("../middleware/middleware");
-const { formatDays } = require("../utils/scheduleDays");
+const { formatDays, hasTimeConflict } = require("../utils/scheduleDays");
+const { getUnmetPrerequisites } = require("../utils/prerequisites");
 
 const router = express.Router();
 
@@ -14,23 +15,67 @@ const getStudentByUser = async (userId) => {
 };
 
 const studentOwnsProfile = async (req, res, next) => {
-  if (req.user.role === "admin" || req.user.role === "instructor") {
+  const role = String(req.user?.role || "").trim().toLowerCase();
+  if (role === "admin") {
     return next();
   }
 
   try {
-    const result = await pool.query(
-      "SELECT id FROM students WHERE user_id = $1",
-      [req.user.id]
-    );
-    if (result.rows.length === 0 || String(result.rows[0].id) !== String(req.params.id)) {
+    if (role === "student") {
+      const result = await pool.query(
+        "SELECT id FROM students WHERE user_id = $1",
+        [req.user.id]
+      );
+      if (result.rows.length && String(result.rows[0].id) === String(req.params.id)) {
+        return next();
+      }
       return res.status(403).json({ message: "Cannot access another student's data" });
     }
-    return next();
+
+    if (role === "instructor") {
+      const result = await pool.query(
+        `SELECT 1
+         FROM students s
+         JOIN enrollments e ON e.student_id = s.id
+         JOIN sections sec ON sec.id = e.section_id
+         JOIN instructors i ON i.id = sec.instructor_id
+         WHERE s.id = $1
+           AND i.user_id = $2
+           AND e.status = 'enrolled'
+           AND e.is_active = true
+           AND e.deleted_at IS NULL
+           AND sec.is_active = true
+           AND sec.deleted_at IS NULL
+         LIMIT 1`,
+        [req.params.id, req.user.id]
+      );
+      if (result.rows.length) return next();
+      return res.status(403).json({ message: "Student is outside your active sections" });
+    }
+
+    return res.status(403).json({ message: "Insufficient permissions" });
   } catch (error) {
     return res.status(500).json({ message: "Database error" });
   }
 };
+
+const isInstructorRequest = (req) =>
+  String(req.user?.role || "").trim().toLowerCase() === "instructor";
+
+const instructorEnrollmentScope = (req) => isInstructorRequest(req)
+  ? {
+      isInstructor: true,
+      clause: `AND e.status = 'enrolled'
+               AND e.is_active = true
+               AND e.deleted_at IS NULL
+               AND sec.is_active = true
+               AND sec.deleted_at IS NULL
+               AND sec.instructor_id = (
+                 SELECT id FROM instructors WHERE user_id = $2
+               )`,
+      values: [req.params.id, req.user.id]
+    }
+  : { isInstructor: false, clause: "", values: [req.params.id] };
 
 const denyStudentSelfEnrollment = (_req, res) =>
   res.status(403).json({ message: "التسجيل والسحب الذاتي غير متاحين؛ يرجى مراجعة شؤون القبول والتسجيل" });
@@ -124,13 +169,20 @@ router.get(
             if (!student) return res.status(404).json({ message: "Student profile not found" });
 
             const result = await pool.query(
-              `SELECT sec.id, sec.section_number, sec.days, sec.start_time, sec.end_time, sec.room,
+              `SELECT sec.id, sec.term_id, sec.section_number, sec.days, sec.start_time, sec.end_time, sec.room,
                       sec.capacity, c.id AS course_id, c.code, c.name, c.credits,
                       u.full_name AS instructor_name, t.name AS term_name,
-                      COUNT(e.id) FILTER (WHERE e.status IN ('enrolled', 'completed')) AS enrolled_count,
+                      COUNT(e.id) FILTER (
+                        WHERE e.status = 'enrolled'
+                          AND e.is_active = true
+                          AND e.deleted_at IS NULL
+                      ) AS enrolled_count,
                       EXISTS (
                         SELECT 1 FROM enrollments registered
                         WHERE registered.student_id = $1 AND registered.section_id = sec.id
+                          AND registered.status = 'enrolled'
+                          AND registered.is_active = true
+                          AND registered.deleted_at IS NULL
                       ) AS is_registered
                FROM sections sec
                JOIN courses c ON c.id = sec.course_id
@@ -138,42 +190,49 @@ router.get(
                LEFT JOIN instructors i ON i.id = sec.instructor_id
                LEFT JOIN users u ON u.id = i.user_id
                LEFT JOIN enrollments e ON e.section_id = sec.id
-               WHERE t.is_active = TRUE
+               WHERE sec.is_active = true
+                 AND sec.deleted_at IS NULL
+                 AND c.is_active = true
+                 AND c.deleted_at IS NULL
+                 AND t.is_active = true
+                 AND t.deleted_at IS NULL
                GROUP BY sec.id, c.id, u.full_name, t.name
                ORDER BY c.code, sec.section_number`,
               [student.id]
             );
 
+            const currentSections = await pool.query(
+              `SELECT e.term_id, sec.days, sec.start_time, sec.end_time
+               FROM enrollments e
+               JOIN sections sec ON sec.id = e.section_id
+               WHERE e.student_id = $1
+                 AND e.status = 'enrolled'
+                 AND e.is_active = true
+                 AND e.deleted_at IS NULL
+                 AND sec.is_active = true
+                 AND sec.deleted_at IS NULL`,
+              [student.id]
+            );
+
             const available = [];
             for (const section of result.rows) {
-              const prerequisites = await pool.query(
-                `SELECT p.id, p.code
-                 FROM course_prerequisites cp
-                 JOIN courses p ON p.id = cp.prerequisite_course_id
-                 WHERE cp.course_id = $1`,
-                [section.course_id]
+              const unmet = await getUnmetPrerequisites(
+                pool,
+                student.id,
+                section.course_id
               );
-              const unmet = [];
-              for (const prerequisite of prerequisites.rows) {
-                const passed = await pool.query(
-                  `SELECT 1
-                   FROM enrollments e
-                   JOIN sections sec ON sec.id = e.section_id
-                   JOIN grades g ON g.enrollment_id = e.id
-                   JOIN courses c ON c.id = sec.course_id
-                   WHERE e.student_id = $1 AND c.id = $2 AND g.status = 'pass'
-                   LIMIT 1`,
-                  [student.id, prerequisite.id]
-                );
-                if (!passed.rows.length) unmet.push(prerequisite.code);
-              }
+              const hasScheduleConflict = currentSections.rows.some(existing =>
+                String(existing.term_id) === String(section.term_id) &&
+                hasTimeConflict(section, existing)
+              );
               available.push({
                 ...section,
                 unmet_prerequisites: unmet,
                 can_register:
                   unmet.length === 0 &&
                   Number(section.enrolled_count) < Number(section.capacity) &&
-                  !section.is_registered
+                  !section.is_registered &&
+                  !hasScheduleConflict
               });
             }
             return res.json(available);
@@ -203,6 +262,7 @@ router.get(
                JOIN terms t ON t.id = e.term_id
                JOIN grades g ON g.enrollment_id = e.id
                WHERE e.student_id = $1
+                 AND g.workflow_status = 'published'
                GROUP BY t.id, t.name
                ORDER BY t.start_date`,
               [student.id]
@@ -216,7 +276,8 @@ router.get(
                JOIN sections sec ON sec.id = e.section_id
                JOIN courses c ON c.id = sec.course_id
                JOIN grades g ON g.enrollment_id = e.id
-               WHERE e.student_id = $1`,
+               WHERE e.student_id = $1
+                 AND g.workflow_status = 'published'`,
               [student.id]
             );
             const activeTerm = await pool.query(
@@ -250,6 +311,7 @@ router.get(
   studentOwnsProfile,
   async (req, res) => {
     try {
+      const instructorScope = instructorEnrollmentScope(req);
       const result = await pool.query(
         `SELECT g.id, u.full_name AS student_name, c.name AS course_name,
                 g.midterm, g.final, g.total, g.status
@@ -260,8 +322,9 @@ router.get(
          JOIN sections sec ON sec.id = e.section_id
          JOIN courses c ON c.id = sec.course_id
          WHERE s.id = $1
+           ${instructorScope.clause}
          ORDER BY c.code`,
-        [req.params.id]
+        instructorScope.values
       );
       return res.status(200).json(result.rows);
     } catch (error) {
@@ -277,6 +340,7 @@ router.get(
   studentOwnsProfile,
   async (req, res) => {
     try {
+      const instructorScope = instructorEnrollmentScope(req);
       const result = await pool.query(
         `SELECT e.id AS enrollment_id,
                 c.id, c.name, c.code, c.credits, d.name AS department,
@@ -290,12 +354,13 @@ router.get(
          LEFT JOIN instructors i ON i.id = sec.instructor_id
          LEFT JOIN users u ON u.id = i.user_id
          WHERE e.student_id = $1
-           AND e.status = 'enrolled'
+           ${instructorScope.clause}
+           ${instructorScope.isInstructor ? "" : `AND e.status = 'enrolled'
            AND e.is_active = true
-           AND e.deleted_at IS NULL
+           AND e.deleted_at IS NULL`}
            AND t.is_active = true
          ORDER BY c.code, sec.section_number`,
-        [req.params.id]
+        instructorScope.values
       );
       return res.status(200).json(result.rows.map(course => ({
         ...course,

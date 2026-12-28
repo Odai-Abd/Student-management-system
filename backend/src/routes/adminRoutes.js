@@ -9,6 +9,8 @@ const {
   validateCredits
 } = require("../middleware/middleware");
 const { formatDays, hasTimeConflict } = require("../utils/scheduleDays");
+const { isGradeReadOnly } = require("../utils/gradeWorkflow");
+const { getUnmetPrerequisites } = require("../utils/prerequisites");
 
 const router = express.Router();
 const adminOnly = [authenticate, requireRole("admin")];
@@ -772,6 +774,19 @@ router.post("/student-course", ...registrarOrAdmin, async (req, res) => {
       return res.status(409).json({ message: "الطالب مسجّل في هذه المادة مسبقاً" });
     }
 
+    const unmetPrerequisites = await getUnmetPrerequisites(
+      client,
+      resolvedStudentId,
+      section.course_id
+    );
+    if (unmetPrerequisites.length) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        message: "لا يمكن تسجيل الطالب قبل اجتياز المتطلبات السابقة",
+        unmet_prerequisites: unmetPrerequisites
+      });
+    }
+
     const previousEnrollment = await client.query(
       `SELECT id
        FROM enrollments
@@ -806,7 +821,9 @@ router.post("/student-course", ...registrarOrAdmin, async (req, res) => {
          AND e.term_id = $2
          AND e.status = 'enrolled'
          AND e.is_active = true
-         AND e.deleted_at IS NULL`,
+         AND e.deleted_at IS NULL
+         AND sec.is_active = true
+         AND sec.deleted_at IS NULL`,
       [resolvedStudentId, section.term_id]
     );
     if (currentSections.rows.some(existing => hasTimeConflict(section, existing))) {
@@ -1153,15 +1170,19 @@ router.post("/grade", ...adminOnly, validateGrade, async (req, res) => {
 
   try {
     const enrollmentResult = await pool.query(
-      `SELECT e.id
+      `SELECT e.id, g.workflow_status
        FROM enrollments e
        JOIN sections sec ON sec.id = e.section_id
+       LEFT JOIN grades g ON g.enrollment_id = e.id
        WHERE e.student_id = $1 AND sec.course_id = $2
        LIMIT 1`,
       [student_id, course_id]
     );
     if (enrollmentResult.rows.length === 0) {
       return res.status(404).json({ message: "لم يتم العثور على تسجيل الطالب للمادة" });
+    }
+    if (isGradeReadOnly(enrollmentResult.rows[0].workflow_status)) {
+      return res.status(409).json({ message: "يجب إعادة فتح الدرجة من المدير قبل تعديلها" });
     }
 
     const midtermValue = Number(midterm);
@@ -1180,6 +1201,7 @@ router.post("/grade", ...adminOnly, validateGrade, async (req, res) => {
                      total = EXCLUDED.total, letter_grade = EXCLUDED.letter_grade,
                      grade_points = EXCLUDED.grade_points, status = EXCLUDED.status,
                      updated_by = EXCLUDED.updated_by, updated_at = NOW()
+       WHERE grades.workflow_status NOT IN ('locked', 'published')
        RETURNING id`,
       [
         enrollmentResult.rows[0].id,
@@ -1192,6 +1214,9 @@ router.post("/grade", ...adminOnly, validateGrade, async (req, res) => {
         req.user.id
       ]
     );
+    if (!result.rows.length) {
+      return res.status(409).json({ message: "يجب إعادة فتح الدرجة من المدير قبل تعديلها" });
+    }
     return res.status(201).json({ message: "تم إضافة الدرجة بنجاح", gradeId: result.rows[0].id });
   } catch (error) {
     return res.status(500).json({ message: "حدث خطأ أثناء إضافة الدرجة" });
@@ -1206,6 +1231,17 @@ router.put("/grade/:id", ...adminOnly, validateGrade, async (req, res) => {
   }
 
   try {
+    const currentGrade = await pool.query(
+      "SELECT workflow_status FROM grades WHERE id = $1",
+      [req.params.id]
+    );
+    if (!currentGrade.rows.length) {
+      return res.status(404).json({ message: "لم يتم العثور على الدرجة لتحديثها" });
+    }
+    if (isGradeReadOnly(currentGrade.rows[0].workflow_status)) {
+      return res.status(409).json({ message: "يجب إعادة فتح الدرجة من المدير قبل تعديلها" });
+    }
+
     const total = midterm + final;
     const status = total >= 50 ? "pass" : "fail";
     const letterGrade = total >= 90 ? "A" : total >= 80 ? "B" : total >= 70 ? "C" : total >= 60 ? "D" : "F";
@@ -1214,14 +1250,69 @@ router.put("/grade/:id", ...adminOnly, validateGrade, async (req, res) => {
       `UPDATE grades
        SET midterm = $1, final = $2, total = $3, letter_grade = $4,
            grade_points = $5, status = $6, updated_by = $7, updated_at = NOW()
-       WHERE id = $8`,
+       WHERE id = $8 AND workflow_status NOT IN ('locked', 'published')
+       RETURNING id`,
       [midterm, final, total, letterGrade, gradePoints, status, req.user.id, req.params.id]
     );
     return result.rowCount
       ? res.status(200).json({ message: "تم تحديث الدرجة بنجاح" })
-      : res.status(404).json({ message: "لم يتم العثور على الدرجة لتحديثها" });
+      : res.status(409).json({ message: "يجب إعادة فتح الدرجة من المدير قبل تعديلها" });
   } catch (error) {
     return res.status(500).json({ message: "حدث خطأ أثناء تحديث الدرجة" });
+  }
+});
+
+router.post("/grade/:id/reopen", ...adminOnly, async (req, res) => {
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (!reason || reason.length > 1000) {
+    return res.status(400).json({ message: "سبب إعادة فتح الدرجة مطلوب (بحد أقصى 1000 حرف)" });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const gradeResult = await client.query(
+      "SELECT id, workflow_status FROM grades WHERE id = $1 FOR UPDATE",
+      [req.params.id]
+    );
+    if (!gradeResult.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "لم يتم العثور على الدرجة" });
+    }
+    const oldGrade = gradeResult.rows[0];
+    if (!isGradeReadOnly(oldGrade.workflow_status)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "يمكن إعادة فتح الدرجات المقفلة أو المنشورة فقط" });
+    }
+
+    const updated = await client.query(
+      `UPDATE grades
+       SET workflow_status = 'draft', updated_by = $1, updated_at = NOW()
+       WHERE id = $2
+       RETURNING *`,
+      [req.user.id, req.params.id]
+    );
+    await client.query(
+      `INSERT INTO audit_logs
+       (actor_user_id, action, entity_type, entity_id, old_values, new_values)
+       VALUES ($1, 'reopen_grade', 'grade', $2, $3::jsonb, $4::jsonb)`,
+      [
+        req.user.id,
+        req.params.id,
+        JSON.stringify({ workflow_status: oldGrade.workflow_status }),
+        JSON.stringify({ workflow_status: "draft", reason })
+      ]
+    );
+    await client.query("COMMIT");
+    return res.status(200).json({
+      message: "تمت إعادة فتح الدرجة",
+      grade: updated.rows[0]
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    return res.status(500).json({ message: "تعذر إعادة فتح الدرجة" });
+  } finally {
+    client.release();
   }
 });
 

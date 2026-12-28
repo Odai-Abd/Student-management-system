@@ -57,6 +57,15 @@ const formatDays = (value) => {
   return raw;
 };
 
+const parseTimeSeconds = (value) => {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.(\d+))?)?$/.exec(String(value));
+  if (!match) return null;
+  return Number(match[1]) * 3600 +
+    Number(match[2]) * 60 +
+    Number(match[3] || 0) +
+    Number(match[4] ? `0.${match[4]}` : 0);
+};
+
 const hasTimeConflict = (newSection, existingSection) => {
   if (!newSection.start_time || !newSection.end_time ||
       !existingSection.start_time || !existingSection.end_time) {
@@ -64,9 +73,18 @@ const hasTimeConflict = (newSection, existingSection) => {
   }
   const newDays = new Set(getDayKeys(newSection.days));
   const sharesDay = getDayKeys(existingSection.days).some(day => newDays.has(day));
-  return sharesDay &&
-    existingSection.start_time < newSection.end_time &&
-    existingSection.end_time > newSection.start_time;
+  if (!sharesDay) return false;
+
+  const newStart = parseTimeSeconds(newSection.start_time);
+  const newEnd = parseTimeSeconds(newSection.end_time);
+  const existingStart = parseTimeSeconds(existingSection.start_time);
+  const existingEnd = parseTimeSeconds(existingSection.end_time);
+  return newStart !== null &&
+    newEnd !== null &&
+    existingStart !== null &&
+    existingEnd !== null &&
+    newStart < existingEnd &&
+    existingStart < newEnd;
 };
 
 module.exports = { formatDays, getDayKeys, hasTimeConflict };

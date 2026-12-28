@@ -17,6 +17,16 @@ node migrations/run_migration.js migrations/005_active_enrollment_unique.sql
 
 It replaces the full student/section uniqueness rule with uniqueness for active enrollments, preserving dropped enrollment history.
 
+## Attendance and integrity migration 006
+
+After migrations 002-005 are applied, back up the target database, then run:
+
+```bash
+node migrations/run_migration.js migrations/006_attendance_and_grade_integrity.sql
+```
+
+For Supabase, run the complete `006_attendance_and_grade_integrity.sql` file in the SQL Editor. Its range/time `CHECK` constraints and history-protecting foreign keys are added `NOT VALID`: existing rows are not scanned during deployment, while new and updated rows are checked. After reviewing legacy data, validate each constraint with `ALTER TABLE <table> VALIDATE CONSTRAINT <constraint>`. The foreign keys use immediate `ON DELETE RESTRICT` behavior; they are not deferrable.
+
 Verify with:
 
 ```sql

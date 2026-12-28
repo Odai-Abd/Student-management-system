@@ -2,6 +2,7 @@ const express = require("express");
 const { pool } = require("../config/db");
 const { authenticate, requireRole } = require("../middleware/middleware");
 const { formatDays } = require("../utils/scheduleDays");
+const { findSectionScheduleConflict, validateSectionTimeRange } = require("../utils/scheduleRules");
 
 const router = express.Router();
 router.use(authenticate, requireRole("admin", "registrar"));
@@ -83,12 +84,15 @@ const crud = (table, fields, createFields) => {
       if (capacity === undefined || capacity === null || capacity === "" || Number(capacity) <= 0) {
         return res.status(400).json({ message: "سعة الشعبة يجب أن تكون رقماً أكبر من صفر" });
       }
-      if (start_time && end_time && end_time <= start_time) {
-        return res.status(400).json({ message: "وقت نهاية الشعبة يجب أن يكون بعد وقت بدايتها" });
+      const timeError = validateSectionTimeRange({ start_time, end_time });
+      if (timeError) {
+        return res.status(400).json({ message: timeError });
       }
 
+      const client = await pool.connect();
       try {
-        const course = await pool.query(
+        await client.query("BEGIN");
+        const course = await client.query(
           `SELECT id, department_id
            FROM courses
            WHERE id = $1
@@ -97,23 +101,26 @@ const crud = (table, fields, createFields) => {
           [course_id]
         );
         if (!course.rows.length) {
+          await client.query("ROLLBACK");
           return res.status(404).json({ message: "المادة المحددة غير موجودة أو مؤرشفة" });
         }
 
-        const term = await pool.query(
+        const term = await client.query(
           `SELECT id
            FROM terms
            WHERE id = $1
              AND is_active = true
-             AND deleted_at IS NULL`,
+             AND deleted_at IS NULL
+           FOR UPDATE`,
           [term_id]
         );
         if (!term.rows.length) {
+          await client.query("ROLLBACK");
           return res.status(404).json({ message: "الفصل الدراسي المحدد غير موجود أو غير نشط" });
         }
 
         if (instructor_id) {
-          const instructor = await pool.query(
+          const instructor = await client.query(
             `SELECT i.id
              FROM instructors i
              JOIN users u ON u.id = i.user_id
@@ -126,11 +133,28 @@ const crud = (table, fields, createFields) => {
             [instructor_id, course.rows[0].department_id]
           );
           if (!instructor.rows.length) {
+            await client.query("ROLLBACK");
             return res.status(400).json({ message: "المدرّس المحدد غير تابع لقسم المادة أو غير نشط" });
           }
         }
 
-        const result = await pool.query(
+        const candidate = {
+          course_id,
+          term_id,
+          instructor_id: instructor_id || null,
+          section_number: String(section_number).trim(),
+          days: days || null,
+          start_time: start_time || null,
+          end_time: end_time || null,
+          room: room || null
+        };
+        const scheduleConflict = await findSectionScheduleConflict(client, candidate);
+        if (scheduleConflict) {
+          await client.query("ROLLBACK");
+          return res.status(409).json({ message: scheduleConflict });
+        }
+
+        const result = await client.query(
           `INSERT INTO sections
            (course_id, department_id, term_id, instructor_id, section_number,
             days, start_time, end_time, room, capacity)
@@ -141,22 +165,24 @@ const crud = (table, fields, createFields) => {
             course.rows[0].department_id,
             term_id,
             instructor_id || null,
-            String(section_number).trim(),
-            days || null,
-            start_time || null,
-            end_time || null,
-            room || null,
+            candidate.section_number,
+            candidate.days,
+            candidate.start_time,
+            candidate.end_time,
+            candidate.room,
             Number(capacity)
           ]
         );
 
-        await pool.query(
+        await client.query(
           `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
            VALUES ($1, 'create', 'sections', $2, $3::jsonb)`,
           [req.user.id, result.rows[0].id, JSON.stringify(result.rows[0])]
         );
+        await client.query("COMMIT");
         return res.status(201).json(result.rows[0]);
       } catch (error) {
+        await client.query("ROLLBACK");
         console.error("SECTION_CREATE_ERROR", {
           code: error.code,
           constraint: error.constraint,
@@ -172,6 +198,8 @@ const crud = (table, fields, createFields) => {
           return res.status(400).json({ message: "بيانات الشعبة غير صالحة: تحقق من السعة أو الوقت" });
         }
         return res.status(400).json({ message: "تعذر إنشاء الشعبة بسبب بيانات غير صالحة" });
+      } finally {
+        client.release();
       }
     }
 
@@ -211,6 +239,91 @@ const crud = (table, fields, createFields) => {
   });
 
   router.put(`/${table}/:id`, async (req, res) => {
+    if (table === "sections") {
+      const allowed = fields(req.body);
+      const names = Object.keys(allowed);
+      if (!names.length) return res.status(400).json({ message: "No fields provided" });
+      if (allowed.start_time === "") allowed.start_time = null;
+      if (allowed.end_time === "") allowed.end_time = null;
+
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const existingResult = await client.query(
+          "SELECT * FROM sections WHERE id = $1 FOR UPDATE",
+          [req.params.id]
+        );
+        if (!existingResult.rows.length) {
+          await client.query("ROLLBACK");
+          return res.status(404).json({ message: "sections not found" });
+        }
+
+        const existing = existingResult.rows[0];
+        const section = { ...existing, ...allowed };
+        const timeError = validateSectionTimeRange(section);
+        if (timeError) {
+          await client.query("ROLLBACK");
+          return res.status(400).json({ message: timeError });
+        }
+
+        const termIds = [...new Set([existing.term_id, section.term_id].filter(Boolean))]
+          .map(String)
+          .sort();
+        await client.query(
+          `SELECT id
+           FROM terms
+           WHERE id = ANY($1::uuid[])
+           ORDER BY id
+           FOR UPDATE`,
+          [termIds]
+        );
+
+        const scheduleConflict = await findSectionScheduleConflict(
+          client,
+          section,
+          req.params.id
+        );
+        if (scheduleConflict) {
+          await client.query("ROLLBACK");
+          return res.status(409).json({ message: scheduleConflict });
+        }
+
+        const values = Object.values(allowed);
+        const setClause = names.map((name, index) => `${name} = $${index + 1}`).join(", ");
+        const result = await client.query(
+          `UPDATE sections
+           SET ${setClause}
+           WHERE id = $${names.length + 1}
+           RETURNING *`,
+          [...values, req.params.id]
+        );
+        if (result.rows.length) {
+          await client.query(
+            `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+             VALUES ($1, 'update', 'sections', $2, $3::jsonb)`,
+            [req.user.id, result.rows[0].id, JSON.stringify(result.rows[0])]
+          );
+        }
+        await client.query("COMMIT");
+        return result.rows.length
+          ? res.json(result.rows[0])
+          : res.status(404).json({ message: "sections not found" });
+      } catch (error) {
+        await client.query("ROLLBACK");
+        console.error("SECTION_UPDATE_ERROR", {
+          code: error.code,
+          constraint: error.constraint,
+          detail: error.detail
+        });
+        if (error.code === "23505") {
+          return res.status(409).json({ message: "هذه الشعبة موجودة بالفعل لنفس المادة والفصل ورقم الشعبة" });
+        }
+        return res.status(400).json({ message: "تعذر تحديث الشعبة بسبب بيانات غير صالحة" });
+      } finally {
+        client.release();
+      }
+    }
+
     const allowed = fields(req.body);
     const names = Object.keys(allowed);
     if (!names.length) return res.status(400).json({ message: "No fields provided" });
