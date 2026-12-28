@@ -18,7 +18,7 @@ OD-university is a full-stack academic management system for university students
 | `instructor` | Admin creates or assigns instructor accounts and sections. An instructor manages only assigned sections. |
 | `student` | Registrar or admin creates student accounts. There is no public registration route. |
 
-Demo seed accounts are listed in `backend/database/seed.sql`. Demo buttons on the login page fill credentials only; they do not create accounts or bypass login.
+The login-page demo panel contains only Registrar, Instructor, and Student quick-fill options. It is for UI/demo building only, not general registration; the buttons fill credentials only and do not create accounts or bypass backend authentication. There is no public registration route.
 
 ## Permission and Ownership Matrix
 
@@ -38,7 +38,7 @@ Grades use `workflow_status` with `draft`, `submitted`, `locked`, and `published
 
 ## Authentication
 
-1. Login calls `POST /api/auth/login`.
+1. Login calls `POST /api/auth/login`; the backend trims and lowercases email, looks up the user in PostgreSQL, and verifies the password with bcrypt against `password_hash`. Invalid credentials return `401`; server failures return `500` with a user-facing message.
 2. The backend sets `jwt_token` as an HttpOnly, `SameSite=Strict` cookie with `Path=/`.
 3. Frontend Axios is configured with `withCredentials: true`.
 4. Protected pages call `GET /api/auth/me`, which reads the session cookie or an optional Bearer fallback.
@@ -63,7 +63,7 @@ cp .env.example .env
 npm start
 ```
 
-Set `REACT_APP_DEMO_MODE=true` only for an approved demonstration environment. The default is `false`. Demo mode is also available during local CRA development or when `REACT_APP_PRESENTATION_MODE=true`.
+Set `REACT_APP_DEMO_MODE=true` only for an approved demonstration environment. The demo panel is also shown during local CRA development or when `REACT_APP_PRESENTATION_MODE=true`. It is hidden in normal production builds by default.
 
 ## Supabase Migration 002
 

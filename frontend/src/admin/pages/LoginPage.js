@@ -28,25 +28,30 @@ const demoAccounts = [
   {
     role: 'registrar',
     label: 'مسؤول التسجيل',
-    email: 'registrar@od-university.edu',
-    password: '12345678',
+    email: 'demo.registrar@od-university.example',
+    password: 'OD-University-Seed-ChangeMe-2027!',
     icon: FaUserCog
   },
   {
     role: 'instructor',
     label: 'مدرس',
-    email: 'instructor@od-university.edu',
-    password: '12345678',
+    email: 'demo.instructor@od-university.example',
+    password: 'OD-University-Seed-ChangeMe-2027!',
     icon: FaChalkboardTeacher
   },
   {
     role: 'student',
     label: 'طالب',
-    email: 'student@od-university.edu',
-    password: '12345678',
+    email: 'demo.student@od-university.example',
+    password: 'OD-University-Seed-ChangeMe-2027!',
     icon: FaUserGraduate
   }
 ];
+
+const showDemoAccounts =
+  process.env.REACT_APP_DEMO_MODE === 'true' ||
+  process.env.REACT_APP_PRESENTATION_MODE === 'true' ||
+  process.env.NODE_ENV === 'development';
 
 const hasArabic = (text) => typeof text === 'string' && /[\u0600-\u06FF]/.test(text);
 
@@ -139,6 +144,12 @@ function LoginPage() {
             hasArabic(responseMessage)
               ? responseMessage
               : 'يرجى التحقق من صحة البريد الإلكتروني وكلمة المرور'
+          );
+        } else if (status >= 500) {
+          setError(
+            hasArabic(responseMessage)
+              ? responseMessage
+              : 'حدث خطأ في الخادم أثناء تسجيل الدخول. يرجى المحاولة لاحقاً.'
           );
         } else {
           setError('تعذر الاتصال بالخادم. يرجى المحاولة لاحقاً.');
@@ -255,28 +266,34 @@ function LoginPage() {
             </button>
           </form>
 
-          <section className="od-auth-demo" aria-label="حسابات العرض التجريبية">
-            <div className="od-auth-demo-warning">
-              حسابات العرض التجريبية مخصصة لبناء العرض فقط وليست حسابات تسجيل عام
-            </div>
-            <div className="od-auth-demo-grid">
-              {demoAccounts.map((account) => {
-                const Icon = account.icon;
-                return (
-                  <button
-                    key={account.role}
-                    type="button"
-                    className="od-auth-demo-btn"
-                    onClick={() => handleDemoFill(account)}
-                    disabled={loading}
-                  >
-                    <Icon aria-hidden="true" />
-                    <span>{account.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+          {showDemoAccounts && (
+            <section
+              className="od-auth-demo"
+              aria-label="حسابات العرض التجريبية Demo accounts"
+            >
+              <div className="od-auth-demo-warning">
+                حسابات العرض التجريبية مخصصة لبناء العرض فقط وليست حسابات تسجيل عام.
+                Demo accounts are for UI/demo building only, not for general registration.
+              </div>
+              <div className="od-auth-demo-grid">
+                {demoAccounts.map((account) => {
+                  const Icon = account.icon;
+                  return (
+                    <button
+                      key={account.role}
+                      type="button"
+                      className="od-auth-demo-btn"
+                      onClick={() => handleDemoFill(account)}
+                      disabled={loading}
+                    >
+                      <Icon aria-hidden="true" />
+                      <span>{account.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
 
         {/* Left Column (RTL): Visual Brand Panel */}

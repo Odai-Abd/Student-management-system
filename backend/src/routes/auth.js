@@ -75,7 +75,7 @@ router.post("/login", async (req, res) => {
     );
 
     if (result.rows.length === 0) {
-      return res.status(400).json({ message: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
+      return res.status(401).json({ message: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
     }
 
     const user = result.rows[0];
@@ -87,7 +87,7 @@ router.post("/login", async (req, res) => {
       ? await bcryptjs.compare(password, user.password_hash)
       : false;
     if (!isMatch) {
-      return res.status(400).json({ message: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
+      return res.status(401).json({ message: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
     }
 
     let studentId = null;
@@ -135,7 +135,7 @@ router.post("/login", async (req, res) => {
       detail: error.detail,
       stack: error.stack,
     });
-    return res.status(500).json({ message: "Database error" });
+    return res.status(500).json({ message: "تعذر تسجيل الدخول بسبب خطأ في الخادم" });
   }
 });
 

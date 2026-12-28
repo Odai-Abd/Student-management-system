@@ -1,4 +1,4 @@
--- OD-university sample data. Requires schema.sql and migrations 002-005.
+-- OD-university sample data. Requires schema.sql and migrations 002-006.
 -- Seed account password for all generated users: OD-University-Seed-ChangeMe-2027!
 -- Password hashes use pgcrypto bcrypt (bf, cost 10), compatible with bcryptjs.
 BEGIN;
@@ -302,20 +302,21 @@ BEGIN
                   AND code LIKE m.major_code || '-C%'
                 ORDER BY code
             LOOP
-                v_course_index := (
-       v_course_index :=
-    (SELECT COUNT(*)::INTEGER
-     FROM majors prior_major
-     WHERE prior_major.department_id = d.id
-       AND prior_major.code < m.major_code
-       AND prior_major.code IN (
-           'IT-CS','IT-CY','IT-SE','IT-IS','ENG-CE','ENG-EE','ENG-ME','ENG-IE',
-           'SCI-BI','SCI-CH','SCI-MA','SCI-PH','BUS-AC','BUS-FI','BUS-MK','BUS-MG',
-           'ART-GD','ART-FA','ART-MU','ART-FM','MED-MD','MED-NU','MED-PA','MED-PH',
-           'LAW-LW','LAW-CJ','LAW-IL','LAW-LS','EDU-EL','EDU-SE','EDU-SP','EDU-LE',
-           'ARC-AR','ARC-IN','ARC-UP','ARC-LA','AGR-AG','AGR-AN','AGR-HO','AGR-AE'
-       )) * 4
-    + RIGHT(c.code, 2)::INTEGER;         v_instructor_number := ((v_course_index - 1) % 3) + 1;
+                v_course_index :=
+                    (SELECT COUNT(*)::INTEGER
+                     FROM majors prior_major
+                     WHERE prior_major.department_id = d.id
+                       AND prior_major.code < m.major_code
+                       AND prior_major.code IN (
+                           'IT-CS','IT-CY','IT-SE','IT-IS','ENG-CE','ENG-EE','ENG-ME','ENG-IE',
+                           'SCI-BI','SCI-CH','SCI-MA','SCI-PH','BUS-AC','BUS-FI','BUS-MK','BUS-MG',
+                           'ART-GD','ART-FA','ART-MU','ART-FM','MED-MD','MED-NU','MED-PA','MED-PH',
+                           'LAW-LW','LAW-CJ','LAW-IL','LAW-LS','EDU-EL','EDU-SE','EDU-SP','EDU-LE',
+                           'ARC-AR','ARC-IN','ARC-UP','ARC-LA','AGR-AG','AGR-AN','AGR-HO','AGR-AE'
+                       )) * 4
+                    + RIGHT(c.code, 2)::INTEGER;
+
+                v_instructor_number := ((v_course_index - 1) % 3) + 1;
                 v_slot_index := (v_course_index - 1) / 3;
                 v_start_at := TIME '08:00' + (v_slot_index % 3) * INTERVAL '2 hours';
                 v_end_at := v_start_at + INTERVAL '75 minutes';
