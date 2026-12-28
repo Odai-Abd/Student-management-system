@@ -25,6 +25,18 @@
   direction: rtl;
 }
 
+/* 90% desktop visual scale so more content fits clearly at 100% browser zoom */
+@media (min-width: 1024px) {
+  .od-app-shell {
+    zoom: 0.9;
+    min-height: calc(100vh / 0.9);
+  }
+
+  .od-app-shell .od-main {
+    min-height: calc(100vh / 0.9);
+  }
+}
+
 /* ==================== Sidebar (#1B2A4A) ==================== */
 .od-sidebar {
   position: fixed;
