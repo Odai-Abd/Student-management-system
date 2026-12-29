@@ -57,6 +57,62 @@ const getSessionUser = async (req, res) => {
 router.get("/me", authenticate, getSessionUser);
 router.get("/profile", authenticate, getSessionUser);
 
+router.get("/me/profile", authenticate, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, full_name, email, phone, address, role, status, created_at
+       FROM users
+       WHERE id = $1`,
+      [req.user.id]
+    );
+    if (!result.rows.length) {
+      return res.status(404).json({ message: "الحساب غير موجود" });
+    }
+    return res.json(result.rows[0]);
+  } catch (error) {
+    console.error("AUTH_PROFILE_READ_ERROR:", error);
+    return res.status(500).json({ message: "تعذر تحميل بيانات الحساب" });
+  }
+});
+
+router.put("/me/profile", authenticate, async (req, res) => {
+  const body = req.body || {};
+  const fullName = typeof body.full_name === "string" ? body.full_name.trim() : "";
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const address = typeof body.address === "string" ? body.address.trim() : "";
+
+  if (fullName.length < 3) {
+    return res.status(400).json({ message: "الاسم يجب أن يكون 3 أحرف على الأقل" });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ message: "البريد الإلكتروني غير صحيح" });
+  }
+  if (phone.length > 32 || address.length > 255) {
+    return res.status(400).json({ message: "رقم الهاتف أو العنوان أطول من الحد المسموح" });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE users
+       SET full_name = $1, email = $2, phone = $3, address = $4
+       WHERE id = $5
+       RETURNING id, full_name, email, phone, address, role, status, created_at`,
+      [fullName, email, phone || null, address || null, req.user.id]
+    );
+    if (!result.rows.length) {
+      return res.status(404).json({ message: "الحساب غير موجود" });
+    }
+    return res.json(result.rows[0]);
+  } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({ message: "البريد الإلكتروني مستخدم بالفعل" });
+    }
+    console.error("AUTH_PROFILE_UPDATE_ERROR:", error);
+    return res.status(500).json({ message: "تعذر تحديث بيانات الحساب" });
+  }
+});
+
 router.post("/login", async (req, res) => {
   const { email, password } = req.body;
 

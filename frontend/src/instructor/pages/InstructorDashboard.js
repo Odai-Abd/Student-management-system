@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { Alert, Button, Card, Form, Spinner, Table } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import Cookies from "js-cookie";
-import { FaChalkboardTeacher, FaUsers, FaChartBar, FaClipboardCheck } from "react-icons/fa";
+import { FaChalkboardTeacher, FaUsers, FaChartBar, FaClipboardCheck, FaUserCircle } from "react-icons/fa";
 import api from "../../api";
 import AppShell from "../../components/AppShell";
+import AccountProfile from "../../components/AccountProfile";
 import InstructorAttendance from "./InstructorAttendance";
 import { formatDays, formatTermName } from "../../utils/displayFormatters";
 
@@ -135,7 +136,8 @@ function InstructorDashboard() {
     sections: ["الشعب المخصصة", "تفاصيل الشعب المسندة إليك وروابط سريعة لإدارتها"],
     students: ["طلاب الشعب", "عرض البيانات الأكاديمية لطلاب الشعبة المحددة"],
     grades: ["إدارة العلامات", "رصد درجات الطلاب وتحديثها"],
-    attendance: ["الحضور والغياب", "تسجيل حضور طلاب الشعبة ومراجعة السجل السابق"]
+    attendance: ["الحضور والغياب", "تسجيل حضور طلاب الشعبة ومراجعة السجل السابق"],
+    profile: ["الملف الشخصي", "عرض وتحديث بيانات حسابك"]
   };
 
   const renderSections = () => (
@@ -323,7 +325,8 @@ function InstructorDashboard() {
           { key: "sections", label: "الشعب المخصصة", icon: FaChalkboardTeacher },
           { key: "students", label: "طلاب الشعب", icon: FaUsers },
           { key: "grades", label: "إدارة العلامات", icon: FaChartBar },
-          { key: "attendance", label: "الحضور والغياب", icon: FaClipboardCheck }
+          { key: "attendance", label: "الحضور والغياب", icon: FaClipboardCheck },
+          { key: "profile", label: "الملف الشخصي", icon: FaUserCircle }
         ]
       }]}
       activeKey={activeKey}
@@ -341,6 +344,7 @@ function InstructorDashboard() {
           onSectionChange={setSelectedSection}
         />
       )}
+      {activeKey === "profile" && <AccountProfile />}
     </AppShell>
   );
 }
