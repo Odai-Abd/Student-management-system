@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Button, Card, Form, Spinner } from "react-bootstrap";
-import { FaEnvelope, FaMapMarkerAlt, FaPhone, FaUser } from "react-icons/fa";
+import { Alert, Button, Card, Col, Container, Form, ListGroup, Row, Spinner } from "react-bootstrap";
 import api from "../api";
 
 const roleLabels = {
@@ -66,12 +65,14 @@ function AccountProfile() {
 
   if (!profile) {
     return (
-      <Alert variant="danger" role="alert">
-        <div>{error || "لا تتوفر بيانات الحساب."}</div>
-        <Button className="mt-2" variant="outline-danger" onClick={loadProfile}>
-          إعادة المحاولة
-        </Button>
-      </Alert>
+      <Container className="mt-4">
+        <Alert variant="danger" role="alert">
+          <div>{error || "لا تتوفر بيانات الحساب."}</div>
+          <Button className="mt-2" variant="outline-danger" onClick={loadProfile}>
+            إعادة المحاولة
+          </Button>
+        </Alert>
+      </Container>
     );
   }
 
@@ -81,64 +82,85 @@ function AccountProfile() {
   };
 
   return (
-    <Card className="shadow-sm border-0">
-      <Card.Header className="d-flex justify-content-between align-items-center">
-        <strong>الملف الشخصي</strong>
-        {!editing && (
-          <Button size="sm" variant="outline-primary" onClick={() => {
-            setDraft(profile);
-            setEditing(true);
-            setMessage("");
-          }}>
-            تعديل البيانات
-          </Button>
-        )}
-      </Card.Header>
-      <Card.Body>
-        {error && <Alert variant="danger" role="alert">{error}</Alert>}
-        {message && <Alert variant="success" role="status">{message}</Alert>}
-        {editing ? (
-          <Form onSubmit={handleSave}>
-            <Form.Group className="mb-3">
-              <Form.Label htmlFor="account-profile-name">الاسم الكامل</Form.Label>
-              <Form.Control id="account-profile-name" name="full_name" value={draft.full_name || ""} onChange={updateDraft} required minLength={3} />
-            </Form.Group>
-            <Form.Group className="mb-3">
-              <Form.Label htmlFor="account-profile-email">البريد الإلكتروني</Form.Label>
-              <Form.Control id="account-profile-email" type="email" name="email" dir="ltr" value={draft.email || ""} onChange={updateDraft} required />
-            </Form.Group>
-            <Form.Group className="mb-3">
-              <Form.Label htmlFor="account-profile-phone">رقم الهاتف</Form.Label>
-              <Form.Control id="account-profile-phone" name="phone" dir="ltr" value={draft.phone || ""} onChange={updateDraft} />
-            </Form.Group>
-            <Form.Group className="mb-3">
-              <Form.Label htmlFor="account-profile-address">العنوان</Form.Label>
-              <Form.Control id="account-profile-address" name="address" value={draft.address || ""} onChange={updateDraft} />
-            </Form.Group>
-            <div className="d-flex gap-2">
-              <Button type="submit" disabled={saving}>
-                {saving ? "جارٍ الحفظ..." : "حفظ التعديلات"}
-              </Button>
-              <Button variant="outline-secondary" disabled={saving} onClick={() => {
-                setDraft(profile);
-                setEditing(false);
-                setError("");
-              }}>
-                إلغاء
-              </Button>
-            </div>
-          </Form>
-        ) : (
-          <div className="d-grid gap-3">
-            <div><FaUser className="ms-2 text-secondary" /><strong>الاسم الكامل:</strong> {profile.full_name || "—"}</div>
-            <div><FaEnvelope className="ms-2 text-secondary" /><strong>البريد الإلكتروني:</strong> <span dir="ltr">{profile.email || "—"}</span></div>
-            <div><FaPhone className="ms-2 text-secondary" /><strong>رقم الهاتف:</strong> <span dir="ltr">{profile.phone || "—"}</span></div>
-            <div><FaMapMarkerAlt className="ms-2 text-secondary" /><strong>العنوان:</strong> {profile.address || "—"}</div>
-            <div><strong>نوع الحساب:</strong> {roleLabels[profile.role] || profile.role}</div>
-          </div>
-        )}
-      </Card.Body>
-    </Card>
+    <Container className="mt-4">
+      <Row className="justify-content-center">
+        <Col md={8}>
+          <Card className="shadow-sm h-100">
+            <Card.Header className="d-flex justify-content-between align-items-center" style={{ textAlign: "right" }}>
+              <strong>الملف الشخصي</strong>
+              {!editing && (
+                <Button size="sm" variant="outline-primary" onClick={() => {
+                  setDraft(profile);
+                  setEditing(true);
+                  setMessage("");
+                }}>
+                  تعديل البيانات
+                </Button>
+              )}
+            </Card.Header>
+            <Card.Body>
+              {error && <Alert variant="danger" role="alert">{error}</Alert>}
+              {message && <Alert variant="success" role="status">{message}</Alert>}
+              {editing ? (
+                <Form onSubmit={handleSave}>
+                  <Form.Group className="mb-4">
+                    <Form.Label htmlFor="account-profile-name">الاسم الكامل</Form.Label>
+                    <Form.Control id="account-profile-name" name="full_name" value={draft.full_name || ""} onChange={updateDraft} required minLength={3} />
+                  </Form.Group>
+                  <Form.Group className="mb-4">
+                    <Form.Label htmlFor="account-profile-email">البريد الإلكتروني</Form.Label>
+                    <Form.Control id="account-profile-email" type="email" name="email" dir="ltr" value={draft.email || ""} onChange={updateDraft} required />
+                  </Form.Group>
+                  <Form.Group className="mb-4">
+                    <Form.Label htmlFor="account-profile-phone">رقم الهاتف</Form.Label>
+                    <Form.Control id="account-profile-phone" name="phone" dir="ltr" value={draft.phone || ""} onChange={updateDraft} />
+                  </Form.Group>
+                  <Form.Group className="mb-4">
+                    <Form.Label htmlFor="account-profile-address">العنوان</Form.Label>
+                    <Form.Control id="account-profile-address" name="address" value={draft.address || ""} onChange={updateDraft} />
+                  </Form.Group>
+                  <div className="d-flex gap-2">
+                    <Button type="submit" disabled={saving}>
+                      {saving ? "جارٍ الحفظ..." : "حفظ التعديلات"}
+                    </Button>
+                    <Button variant="outline-secondary" disabled={saving} onClick={() => {
+                      setDraft(profile);
+                      setEditing(false);
+                      setError("");
+                    }}>
+                      إلغاء
+                    </Button>
+                  </div>
+                </Form>
+              ) : (
+                <ListGroup variant="flush">
+                  <ListGroup.Item className="d-flex justify-content-between gap-3">
+                    <strong>الاسم الكامل:</strong>
+                    <span className="text-end">{profile.full_name || "—"}</span>
+                  </ListGroup.Item>
+                  <ListGroup.Item className="d-flex justify-content-between gap-3">
+                    <strong>البريد الإلكتروني:</strong>
+                    <span dir="ltr">{profile.email || "—"}</span>
+                  </ListGroup.Item>
+                  <ListGroup.Item className="d-flex justify-content-between gap-3">
+                    <strong>رقم الهاتف:</strong>
+                    <span dir="ltr">{profile.phone || "—"}</span>
+                  </ListGroup.Item>
+                  <ListGroup.Item className="d-flex justify-content-between gap-3">
+                    <strong>العنوان:</strong>
+                    <span className="text-end">{profile.address || "—"}</span>
+                  </ListGroup.Item>
+                  <ListGroup.Item className="d-flex justify-content-between gap-3">
+                    <strong>نوع الحساب:</strong>
+                    <span>{roleLabels[profile.role] || profile.role}</span>
+                  </ListGroup.Item>
+                </ListGroup>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+    </Container>
   );
 }
 
